@@ -29,13 +29,17 @@ Both embed this library rather than shelling out to it — there is no CLI and n
 
 The annotation grammars themselves are emitted by **[swiftidempotency](https://github.com/Joseph-Cursio/swiftidempotency)** (no inference dependency — it's a one-way producer).
 
+## Behavior
+
+[Specs/Features](Specs/Features) says exactly what the library answers about a piece of Swift, as Gherkin scenarios that run as tests, so they can't drift from the code the way prose can. So far, [purity/functions.feature](Specs/Features/purity/functions.feature) shows when `PurityInferrer` calls a function pure, pure but partial or refuted, which reason it gives, and in what order it looks. [Specs/README.md](Specs/README.md) says how to read and run them, and [docs/living-docs-review-2026-12.md](docs/living-docs-review-2026-12.md) where the docs and the code were found to disagree.
+
 ## Build & test
 
 ```sh
 swift package clean && swift test
 ```
 
-The test target covers the lattice laws, both annotation grammars, purity refutation, call-site and body inference, and symbol-table resolution, plus cost budgets guarding the whole-domain purity path and the construction table's build.
+`swift test --filter '^EffectSpecs\.'` runs only the specs. The unit tests (SwiftEffectInferenceTests) cover the lattice laws, both annotation grammars, purity refutation, call-site and body inference, and symbol-table resolution, plus cost budgets guarding the whole-domain purity path and the construction table's build.
 
 `swift package clean` matters: a partial rebuild can leave a stale test binary after a pull that touches package sources.
 
