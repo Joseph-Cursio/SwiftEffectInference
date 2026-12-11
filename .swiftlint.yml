@@ -5,6 +5,7 @@ parent_config: ../SwiftLintConfig/.swiftlint.yml
 included:
   - Sources
   - Tests
+  - Specs
 
 excluded:
   - .build

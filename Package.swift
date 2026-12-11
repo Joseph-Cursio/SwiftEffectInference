@@ -27,7 +27,10 @@ let package = Package(
         // apple/ → swiftlang/ move); every consumer in the toolchain pins this
         // same spelling, because SwiftPM warns — and will eventually error —
         // when dependency chains reach one identity through different URLs.
-        .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "603.0.2")
+        .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "603.0.2"),
+        // Test-only: the Gherkin runner for the specs in Specs/. Only the EffectSpecs test target uses it, so a
+        // package that depends on this one never fetches it.
+        .package(url: "https://github.com/Joseph-Cursio/SwiftGherkin.git", from: "0.1.0")
     ],
     targets: [
         .target(
@@ -36,6 +39,18 @@ let package = Package(
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "SwiftParser", package: "swift-syntax")
             ]
+        ),
+        // The living documentation: Specs/Features run as tests against the library. See Specs/README.md.
+        .testTarget(
+            name: "EffectSpecs",
+            dependencies: [
+                "SwiftEffectInference",
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "Gherkin", package: "SwiftGherkin"),
+                .product(name: "GherkinTesting", package: "SwiftGherkin")
+            ],
+            path: "Specs/EffectSpecs"
         ),
         .testTarget(
             name: "SwiftEffectInferenceTests",
