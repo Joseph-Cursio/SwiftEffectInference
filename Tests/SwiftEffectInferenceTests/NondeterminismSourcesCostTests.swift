@@ -13,7 +13,10 @@ import Testing
 ///
 /// **The ratio is the assertion**, as in `PurityInferrerPerformanceTests`: a millisecond figure is
 /// a measurement of the machine, and the relationship between two lengths is not.
-@Suite("NondeterminismSources — cost budget")
+///
+/// **One test at a time:** side by side, the two can slow each other's long chain to twice its cost for
+/// a whole run, which no number of timings averages out.
+@Suite("NondeterminismSources — cost budget", .serialized)
 struct NondeterminismSourcesCostTests {
 
     /// Every call in `_ = x.a().a()…`, none of which is a source.
@@ -47,17 +50,25 @@ struct NondeterminismSourcesCostTests {
         return collector.members
     }
 
-    /// The best of several timings of classifying every node, so that a trial which shared the
-    /// machine with another test does not decide the ratio.
-    static func cost<Node>(of nodes: [Node], classify: (Node) -> NondeterminismSource?) -> Duration {
-        let trials = (0..<5).map { _ in
+    /// How many times as much classifying every node of `long` costs as every node of `short`, each
+    /// at its best of a hundred brief timings.
+    ///
+    /// The two take turns. Timed one after the other, a busy spell can cover every timing of one and
+    /// none of the other, and on a loaded machine a linear chain then scored as high as 16.
+    static func costRatio<Node>(
+        of long: [Node],
+        to short: [Node],
+        classify: (Node) -> NondeterminismSource?
+    ) -> Double {
+        func time(_ nodes: [Node]) -> Duration {
             let start = ContinuousClock.now
-            for _ in 0..<20 {
-                for node in nodes { _ = classify(node) }
-            }
+            for node in nodes { _ = classify(node) }
             return ContinuousClock.now - start
         }
-        return trials.min() ?? .zero
+        let rounds = (0..<100).map { _ in (long: time(long), short: time(short)) }
+        let longBest = rounds.map(\.long).min() ?? .zero
+        let shortBest = rounds.map(\.short).min() ?? .zero
+        return longBest / shortBest
     }
 
     /// Four times the links should cost about four times as much: linear scores ~4, and locating
@@ -70,8 +81,7 @@ struct NondeterminismSourcesCostTests {
         #expect(long.count == 400)
         #expect(long.allSatisfy { NondeterminismSources.source(of: $0) == nil })
 
-        let ratio = Self.cost(of: long, classify: NondeterminismSources.source(of:))
-            / Self.cost(of: short, classify: NondeterminismSources.source(of:))
+        let ratio = Self.costRatio(of: long, to: short, classify: NondeterminismSources.source(of:))
         #expect(
             ratio < 8,
             """
@@ -90,8 +100,7 @@ struct NondeterminismSourcesCostTests {
         #expect(long.count == 400)
         #expect(long.allSatisfy { NondeterminismSources.source(of: $0) == nil })
 
-        let ratio = Self.cost(of: long, classify: NondeterminismSources.source(of:))
-            / Self.cost(of: short, classify: NondeterminismSources.source(of:))
+        let ratio = Self.costRatio(of: long, to: short, classify: NondeterminismSources.source(of:))
         #expect(
             ratio < 8,
             """
