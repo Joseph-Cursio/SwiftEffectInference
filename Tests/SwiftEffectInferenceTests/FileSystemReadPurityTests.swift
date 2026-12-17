@@ -214,6 +214,8 @@ struct FileSystemReadPurityTests {
     /// the function `.pure`.
     @Test("a read is the same read however its type is spelled", arguments: [
         ("func f(_ u: URL) -> Data? { try? Foundation.Data(contentsOf: u) }", "Data(contentsOf:)"),
+        ("func f(_ u: URL) -> Data? { try? FoundationEssentials.Data(contentsOf: u) }", "Data(contentsOf:)"),
+        ("func f(_ u: URL) -> FoundationEssentials.Data? { try? .init(contentsOf: u) }", "Data(contentsOf:)"),
         ("func f(_ u: URL) -> String? { try? Swift.String(contentsOf: u) }", "String(contentsOf:)"),
         ("func f(_ u: URL) -> String? { try? String.init(contentsOf: u) }", "String(contentsOf:)"),
         ("func f(_ u: URL) -> Data? { try? Foundation.Data.init(contentsOf: u) }", "Data(contentsOf:)"),
