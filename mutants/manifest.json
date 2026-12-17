@@ -777,6 +777,22 @@
       "expected": "killed",
       "test": "distinctNames",
       "label": "a method named init in backticks loses them — every x.init() takes the method's annotated effect"
+    },
+    {
+      "id": "qualified-read-unmatched",
+      "patch": "patches/qualified-read-unmatched.patch",
+      "shape": "purity-qualified-read",
+      "expected": "killed",
+      "test": "qualifiedRead",
+      "label": "a file read with its module or .init written out, Foundation.Data(contentsOf:), is not a read — the function is pure"
+    },
+    {
+      "id": "read-matched-behind-any-base",
+      "patch": "patches/read-matched-behind-any-base.patch",
+      "shape": "purity-qualified-read",
+      "expected": "killed",
+      "test": "notAQualifiedRead",
+      "label": "a type that shares a file-reading type's name is that type — Other.Data(contentsOf:) refutes a pure function"
     }
   ]
 }

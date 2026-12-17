@@ -207,4 +207,54 @@ struct FileSystemReadPurityTests {
         """)
         #expect(inferrer.verdict(for: function) == .refuted)
     }
+
+    // MARK: - One read, several spellings
+
+    /// Only a bare `Data(…)` was matched, so the module or `.init` in front of the same read made
+    /// the function `.pure`.
+    @Test("a read is the same read however its type is spelled", arguments: [
+        ("func f(_ u: URL) -> Data? { try? Foundation.Data(contentsOf: u) }", "Data(contentsOf:)"),
+        ("func f(_ u: URL) -> String? { try? Swift.String(contentsOf: u) }", "String(contentsOf:)"),
+        ("func f(_ u: URL) -> String? { try? String.init(contentsOf: u) }", "String(contentsOf:)"),
+        ("func f(_ u: URL) -> Data? { try? Foundation.Data.init(contentsOf: u) }", "Data(contentsOf:)"),
+        ("func f(_ u: URL) -> Data? { try? Data.self.init(contentsOf: u) }", "Data(contentsOf:)"),
+        ("func f(_ u: URL) -> NSArray? { Foundation.NSArray(contentsOf: u) }", "NSArray(contentsOf:)"),
+        ("func f(_ u: URL) -> Data? { try? `Foundation`.`Data`(`contentsOf`: u) }", "Data(contentsOf:)"),
+        ("func f(_ us: [URL]) -> [Data] { us.compactMap { try? Data.init(contentsOf: $0) } }", "Data(contentsOf:)"),
+    ])
+    func qualifiedRead(source: String, read: String) throws {
+        #expect(try inferrer.refutation(for: firstFunction(in: source)) == .fileRead(read), "\(source)")
+    }
+
+    /// The default is judged with its parameter's type in front of it, as `Data.init(contentsOf:)`.
+    @Test("an implicit .init read in a default argument refutes")
+    func implicitReadInDefault() throws {
+        let function = try firstFunction(in: "func f(_ d: Data? = try? .init(contentsOf: home)) -> Int { 1 }")
+        #expect(inferrer.refutation(for: function)
+            == .refutingDefaultArgument(parameter: "d", cause: .fileRead("Data(contentsOf:)")))
+    }
+
+    @Test("`contentsOfFile` refutes on its label, whatever the callee", arguments: [
+        "func f(_ p: String) -> String? { try? Swift.String(contentsOfFile: p) }",
+        "func f(_ p: String) -> String? { try? String.init(contentsOfFile: p) }",
+        "func f(_ p: String) -> String? { let s: String? = try? .init(contentsOfFile: p); return s }",
+    ])
+    func contentsOfFile(source: String) throws {
+        let refutation = try inferrer.refutation(for: firstFunction(in: source))
+        #expect(refutation == .sideEffectMarker("contentsOfFile"), "\(source)")
+    }
+
+    @Test("a callee that only shares a name with a reading type is not a read", arguments: [
+        "func f(_ o: Blob) -> Other.Data { Other.Data(contentsOf: o) }",
+        "func f(_ o: Blob) -> Other.Data { Other.Data.init(contentsOf: o) }",
+        "func f(_ o: Blob) -> Int { Kit.Foundation.Data(contentsOf: o).count }",
+        "func f(_ o: Blob, _ store: Store) -> Int { store.Data(contentsOf: o) }",
+        "func f(_ o: Blob) -> Int { Data.merged(contentsOf: o) }",
+        // A static method named `init`, not the initializer.
+        "func f(_ o: Blob) -> Int { Data.`init`(contentsOf: o) }",
+        "func f(_ o: Blob) -> Foundation.Data { Foundation.Data(o.bytes) }",
+    ])
+    func notAQualifiedRead(source: String) throws {
+        #expect(try inferrer.refutation(for: firstFunction(in: source)) == nil, "\(source)")
+    }
 }

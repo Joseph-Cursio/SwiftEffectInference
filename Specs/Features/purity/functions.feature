@@ -520,3 +520,28 @@ Feature: Purity of a function
         | nowInBackticks    | refuted | references the nondeterminism marker `.now` |
         | trapInBackticks   | refuted | can trap: `fatalError`                      |
         | labelInBackticks  | pure    |                                             |
+
+    Scenario: A file read is the same read with its module or .init written out
+      The label alone isn't a read: append(contentsOf:) has it too. The type in front decides, so a type of another
+      module or a nested one that only shares the name doesn't count.
+
+      Given the Swift file:
+        """swift
+        func bare(_ url: URL) -> Data? { try? Data(contentsOf: url) }
+        func foundation(_ url: URL) -> Data? { try? Foundation.Data(contentsOf: url) }
+        func swift(_ url: URL) -> String? { try? Swift.String(contentsOf: url) }
+        func initializer(_ url: URL) -> String? { try? String.init(contentsOf: url) }
+        func otherType(_ blob: Blob) -> Other.Data { Other.Data(contentsOf: blob) }
+        func append(_ a: [Int], _ b: [Int]) -> [Int] { var all = a; all.append(contentsOf: b); return all }
+        func insert(_ a: [Int], _ b: [Int]) -> [Int] { var all = a; all.insert(contentsOf: b, at: 0); return all }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function    | verdict | reason                              |
+        | bare        | refuted | reads a file: `Data(contentsOf:)`   |
+        | foundation  | refuted | reads a file: `Data(contentsOf:)`   |
+        | swift       | refuted | reads a file: `String(contentsOf:)` |
+        | initializer | refuted | reads a file: `String(contentsOf:)` |
+        | otherType   | pure    |                                     |
+        | append      | pure    |                                     |
+        | insert      | pure    |                                     |

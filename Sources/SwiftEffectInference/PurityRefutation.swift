@@ -73,8 +73,9 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
     /// Carries the classification, including its `marker` and `position`.
     case nondeterminismSource(NondeterminismSource)
 
-    /// A file read spelled `SomeType(contentsOf:)`. Carries the callee as
-    /// written with its label — `"String(contentsOf:)"`.
+    /// A file read spelled `SomeType(contentsOf:)`. Carries the type's name with
+    /// the label — `"String(contentsOf:)"` — without the module, the `.init` or
+    /// the backticks it may be written with.
     case fileRead(String)
 
     /// Something in the body can trap, so the function has no return value for
