@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/FileReadChecker.swift b/Sources/SwiftEffectInference/FileReadChecker.swift
+--- a/Sources/SwiftEffectInference/FileReadChecker.swift
++++ b/Sources/SwiftEffectInference/FileReadChecker.swift
+@@ -66,7 +66,7 @@
+     /// `urls.map(String.init(contentsOf:))` — the read as a value, called later.
+     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+         guard fileRead == nil,
+-              node.declName.argumentNames?.arguments.contains(where: { $0.name.unquotedName == "contentsOf" }) == true,
++              node.declName.argumentNames == nil,
+               let type = Self.fileReadingType(constructedBy: ExprSyntax(node))
+         else { return .visitChildren }
+         fileRead = "\(type)(contentsOf:)"

@@ -26,9 +26,7 @@ extension ConstructionChecker {
         if let list = parent.as(ExprListSyntax.self), let sequence = list.parent, sequence.is(SequenceExprSyntax.self) {
             return sequenceExpectations(of: node, in: list, sequence: sequence)
         }
-        if let infix = parent.as(InfixOperatorExprSyntax.self), infix.rightOperand.id == node.id {
-            return rightOperandExpectations(infix, parent)
-        }
+        if let infix = parent.as(InfixOperatorExprSyntax.self) { return operandExpectations(of: node, in: infix) }
         if let literal = literalElementExpectations(of: node, parent) { return literal }
         if let clause = parent.as(InitializerClauseSyntax.self) { return initializerExpectations(clause) }
         if parent.is(ReturnStmtSyntax.self) { return Self.resultType(enclosing: parent).map { [.type($0)] } ?? [] }
@@ -39,20 +37,28 @@ extension ConstructionChecker {
         return []
     }
 
-    /// A folded operator's right operand: through `??`, what the whole expression is; through `=`,
-    /// what the left side holds.
-    private func rightOperandExpectations(_ infix: InfixOperatorExprSyntax, _ parent: Syntax) -> [Expectation] {
-        if infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "??" {
-            return expectations(of: parent)
+    /// A folded operator's operand: on either side of `??`, what the whole expression is (the left
+    /// side is an optional of it); on the right of `=`, what the left side holds.
+    private func operandExpectations(of node: Syntax, in infix: InfixOperatorExprSyntax) -> [Expectation] {
+        if Self.isNilCoalescing(infix.operator) { return expectations(of: Syntax(infix)) }
+        if infix.operator.is(AssignmentExprSyntax.self), infix.rightOperand.id == node.id {
+            return assignmentTargets(infix.leftOperand)
         }
-        if infix.operator.is(AssignmentExprSyntax.self) { return assignmentTargets(infix.leftOperand) }
         return []
     }
 
-    /// A default value: what its binding, parameter or associated value is declared as.
+    private static func isNilCoalescing(_ operatorExpression: ExprSyntax) -> Bool {
+        operatorExpression.as(BinaryOperatorExprSyntax.self)?.operator.text == "??"
+    }
+
+    /// An initial or default value: what its binding, condition, parameter or associated value is
+    /// declared as.
     private func initializerExpectations(_ clause: InitializerClauseSyntax) -> [Expectation] {
         if let binding = clause.parent?.as(PatternBindingSyntax.self) {
             return binding.typeAnnotation.map { [.type($0.type)] } ?? []
+        }
+        if let condition = clause.parent?.as(OptionalBindingConditionSyntax.self) {
+            return condition.typeAnnotation.map { [.type($0.type)] } ?? []
         }
         if let parameter = clause.parent?.as(FunctionParameterSyntax.self) { return [.type(parameter.type)] }
         if let parameter = clause.parent?.as(EnumCaseParameterSyntax.self) { return [.type(parameter.type)] }
@@ -70,14 +76,19 @@ extension ConstructionChecker {
         return nil
     }
 
-    /// An unfolded sequence: what comes before decides.
+    /// An unfolded sequence: what comes before decides. The first operand takes the sequence's type
+    /// when `??` is its only operator; with another, the sequence may be something else.
     private func sequenceExpectations(of node: Syntax, in list: ExprListSyntax, sequence: Syntax) -> [Expectation] {
         let elements = Array(list)
-        guard let index = elements.firstIndex(where: { $0.id == node.id }), index > 0 else { return [] }
+        guard let index = elements.firstIndex(where: { $0.id == node.id }) else { return [] }
+        if index == 0 {
+            let operators = stride(from: 1, to: elements.count, by: 2).map { elements[$0] }
+            return operators.allSatisfy(Self.isNilCoalescing) ? expectations(of: sequence) : []
+        }
         let preceding = elements[index - 1]
         if preceding.is(AssignmentExprSyntax.self), index >= 2 { return assignmentTargets(elements[index - 2]) }
         if preceding.is(UnresolvedTernaryExprSyntax.self) { return expectations(of: sequence) }
-        if preceding.as(BinaryOperatorExprSyntax.self)?.operator.text == "??" { return expectations(of: sequence) }
+        if Self.isNilCoalescing(preceding) { return expectations(of: sequence) }
         return []
     }
 

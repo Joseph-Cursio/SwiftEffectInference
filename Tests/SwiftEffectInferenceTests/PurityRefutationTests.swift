@@ -120,6 +120,30 @@ struct PurityRefutationTests {
         #expect(try inferrer.refutation(for: function(in: source)) == .partiality(expected))
     }
 
+    @Test("a trap written with its module is the same trap, named without it", arguments: [
+        ("func f() -> Int { Swift.fatalError(\"unreachable\") }", "fatalError"),
+        ("func f(_ x: Int) -> Int { Swift.precondition(x > 0); return x }", "precondition"),
+        ("func f() -> Int { Swift.preconditionFailure(\"no\") }", "preconditionFailure"),
+        ("func f(_ x: Int) -> Int { Swift.assert(x > 0); return x }", "assert"),
+        ("func f() -> Int { Swift.assertionFailure(\"no\"); return 0 }", "assertionFailure"),
+        ("func f() -> Int { `Swift`.`fatalError`(\"no\") }", "fatalError"),
+        ("func f(_ xs: [Int]) -> [Int] { xs.map { x in Swift.precondition(x > 0); return x } }", "precondition"),
+    ])
+    func qualifiedTrap(source: String, name: String) throws {
+        #expect(try inferrer.refutation(for: function(in: source)) == .partiality(.trap(name)), "\(source)")
+    }
+
+    @Test("a method that shares a trap's name is not the trap", arguments: [
+        "func f(_ log: Checker, _ x: Int) -> Int { log.precondition(x > 0); return x }",
+        "func f(_ x: Int) -> Int { Checker.assert(x > 0); return x }",
+        "func f(_ x: Int) -> Int { Checks.Swift.assert(x > 0); return x }",
+        "func f(_ x: Int) -> Int { Swift.max(x, 0) }",
+        "func f() -> (String) -> Never { { _ in Swift.fatalError }() }",
+    ])
+    func notAQualifiedTrap(source: String) throws {
+        #expect(try inferrer.refutation(for: function(in: source)) == nil, "\(source)")
+    }
+
     // MARK: - Default arguments
 
     /// The recursive case, and the reason it is recursive: *`now` defaults to something that reads

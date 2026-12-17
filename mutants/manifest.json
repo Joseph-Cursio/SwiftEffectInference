@@ -779,6 +779,62 @@
       "label": "a method named init in backticks loses them — every x.init() takes the method's annotated effect"
     },
     {
+      "id": "qualified-read-unmatched",
+      "patch": "patches/qualified-read-unmatched.patch",
+      "shape": "purity-qualified-read",
+      "expected": "killed",
+      "test": "qualifiedRead",
+      "label": "a file read with its module or .init written out, Foundation.Data(contentsOf:), is not a read — the function is pure"
+    },
+    {
+      "id": "read-matched-behind-any-base",
+      "patch": "patches/read-matched-behind-any-base.patch",
+      "shape": "purity-qualified-read",
+      "expected": "killed",
+      "test": "notAQualifiedRead",
+      "label": "a type that shares a file-reading type's name is that type — Other.Data(contentsOf:) refutes a pure function"
+    },
+    {
+      "id": "implicit-read-unmatched",
+      "patch": "patches/implicit-read-unmatched.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "implicitRead",
+      "label": "an implicit .init(contentsOf:) is not read as the type its context declares — the function is pure"
+    },
+    {
+      "id": "implicit-read-without-a-type",
+      "patch": "patches/implicit-read-without-a-type.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "implicitInitOfAnotherType",
+      "label": "an implicit .init(contentsOf:) reads a file whatever its context declares — another type's initializer refutes"
+    },
+    {
+      "id": "read-passed-as-function-unmatched",
+      "patch": "patches/read-passed-as-function-unmatched.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "readPassedAsFunction",
+      "label": "String.init(contentsOf:) passed as a function is not a read — the function is pure"
+    },
+    {
+      "id": "coalesced-operand-untyped",
+      "patch": "patches/coalesced-operand-untyped.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "implicitRead",
+      "label": "the left side of ?? takes no type from its context — (try? .init(contentsOf: u)) ?? Data() is pure"
+    },
+    {
+      "id": "first-operand-typed-past-any-operator",
+      "patch": "patches/first-operand-typed-past-any-operator.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "implicitInitOfAnotherType",
+      "label": "the first operand takes the sequence's type past operators other than ?? — a comparison's operand is taken for the ternary's result"
+    },
+    {
       "id": "inferred-effects-unread",
       "patch": "patches/inferred-effects-unread.patch",
       "shape": "closure-inferred-effect",
@@ -809,6 +865,22 @@
       "expected": "killed",
       "test": "nestedDeclaration",
       "label": "a nested closure's try is charged to the closure that only declares it"
+    },
+    {
+      "id": "qualified-trap-unmatched",
+      "patch": "patches/qualified-trap-unmatched.patch",
+      "shape": "purity-qualified-trap",
+      "expected": "killed",
+      "test": "qualifiedTrap",
+      "label": "a trap called through its module, Swift.fatalError, is not a trap — the function is pure"
+    },
+    {
+      "id": "trap-matched-on-any-base",
+      "patch": "patches/trap-matched-on-any-base.patch",
+      "shape": "purity-qualified-trap",
+      "expected": "killed",
+      "test": "notAQualifiedTrap",
+      "label": "a method that shares a trap's name is the trap — log.precondition(…) refutes a pure function"
     },
     {
       "id": "qualified-source-unmatched",

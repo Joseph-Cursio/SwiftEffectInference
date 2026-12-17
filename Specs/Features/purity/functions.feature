@@ -243,7 +243,8 @@ Feature: Purity of a function
   Rule: A function that can trap is refuted, as it has no answer for some inputs
 
     The traps are a force unwrap, try!, a forced cast, and calls to five functions by these names: fatalError,
-    precondition, preconditionFailure, assert and assertionFailure. They count wherever they are in the body.
+    precondition, preconditionFailure, assert and assertionFailure, with or without Swift. in front. They count
+    wherever they are in the body. No other way to stop or trap is looked for.
 
     Scenario Outline: <trap> can trap
       Given the Swift file:
@@ -265,6 +266,7 @@ Feature: Purity of a function
         | preconditionFailure | func f() -> Int { preconditionFailure("no") }             | can trap: `preconditionFailure` |
         | assert              | func f(_ x: Int) -> Int { assert(x > 0); return x }       | can trap: `assert`              |
         | assertionFailure    | func f() -> Int { assertionFailure("no"); return 0 }      | can trap: `assertionFailure`    |
+        | Swift.fatalError    | func f() -> Int { Swift.fatalError("no") }                | can trap: `fatalError`          |
 
     Scenario: A trap counts in a closure, in code that can't run, and in a debug-only block
       Given the Swift file:
@@ -293,6 +295,7 @@ Feature: Purity of a function
         func cast(_ x: Any) -> Int { (x as? Int) ?? 0 }
         func implicitlyUnwrapped(_ x: Int) -> Int { let y: Int! = x; return y }
         func named() -> () -> Never { fatalError }
+        func method(_ log: Checker, _ x: Int) -> Int { log.precondition(x > 0); return x }
         """
       When the purity of every function is inferred
       Then the verdicts are:
@@ -302,15 +305,14 @@ Feature: Purity of a function
         | cast                | pure    |
         | implicitlyUnwrapped | pure    |
         | named               | pure    |
+        | method              | pure    |
 
-    # The docs say that nothing in a pure function can trap, and that any doubt refutes, but these stop a program or
-    # trap at run time and aren't on the list: a qualified Swift.fatalError, exit, abort, dispatchPrecondition,
-    # division, a subscript and overflowing arithmetic.
-    @undecided
     Scenario: What can stop a program but isn't on the list stays pure
+      The text alone can't tell a division that traps from a floating-point one, or an array's subscript from a
+      dictionary's, and a project may have its own exit or abort.
+
       Given the Swift file:
         """swift
-        func qualified() -> Int { Swift.fatalError("no") }
         func exits(_ x: Int) -> Int { if x < 0 { exit(1) }; return x }
         func aborts(_ x: Int) -> Int { if x < 0 { abort() }; return x }
         func onMain() -> Int { dispatchPrecondition(condition: .onQueue(.main)); return 1 }
@@ -320,14 +322,13 @@ Feature: Purity of a function
         """
       When the purity of every function is inferred
       Then the verdicts are:
-        | function  | verdict |
-        | qualified | pure    |
-        | exits     | pure    |
-        | aborts    | pure    |
-        | onMain    | pure    |
-        | divide    | pure    |
-        | first     | pure    |
-        | overflow  | pure    |
+        | function | verdict |
+        | exits    | pure    |
+        | aborts   | pure    |
+        | onMain   | pure    |
+        | divide   | pure    |
+        | first    | pure    |
+        | overflow | pure    |
 
   Rule: A default value runs on every call that leaves it out, so it is judged as part of the function
 
@@ -412,9 +413,6 @@ Feature: Purity of a function
     consumer that needs more takes the meet with its own refuter. Construction facts let it see what constructing one
     of the package's types runs, and are for a feature of their own.
 
-    # The docs say a pure function is a function of its inputs alone, and that any doubt refutes. A call to a function
-    # the oracle hasn't read leaves no doubt here, even one to a function in the same file that prints.
-    @undecided
     Scenario: A call to another function isn't followed
       Given the Swift file:
         """swift
@@ -429,11 +427,9 @@ Feature: Purity of a function
         | callsLog     | pure    |                                           |
         | log          | refuted | references the side-effect marker `print` |
 
-    # Writing a global, or reading a var another call can change, makes a function's answer depend on more than its
-    # inputs, which the type's doc rules out ("a function of its inputs alone", "any doubt refutes"), though the same
-    # doc also says it owns only the I/O, nondeterminism and totality refuters and leaves hidden mutation to the caller.
-    @undecided
     Scenario: Changing or reading state isn't refuted
+      A function that does this isn't a function of its inputs alone. Ruling that out is left to the consumer.
+
       Given the Swift file:
         """swift
         var counter = 0
@@ -520,6 +516,60 @@ Feature: Purity of a function
         | nowInBackticks    | refuted | references the nondeterminism marker `.now` |
         | trapInBackticks   | refuted | can trap: `fatalError`                      |
         | labelInBackticks  | pure    |                                             |
+
+    Scenario: A file read is the same read with its module or .init written out
+      The label alone isn't a read: append(contentsOf:) has it too. The type in front decides, so a type of another
+      module or a nested one that only shares the name doesn't count.
+
+      Given the Swift file:
+        """swift
+        func bare(_ url: URL) -> Data? { try? Data(contentsOf: url) }
+        func foundation(_ url: URL) -> Data? { try? Foundation.Data(contentsOf: url) }
+        func swift(_ url: URL) -> String? { try? Swift.String(contentsOf: url) }
+        func initializer(_ url: URL) -> String? { try? String.init(contentsOf: url) }
+        func otherType(_ blob: Blob) -> Other.Data { Other.Data(contentsOf: blob) }
+        func append(_ a: [Int], _ b: [Int]) -> [Int] { var all = a; all.append(contentsOf: b); return all }
+        func insert(_ a: [Int], _ b: [Int]) -> [Int] { var all = a; all.insert(contentsOf: b, at: 0); return all }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function    | verdict | reason                              |
+        | bare        | refuted | reads a file: `Data(contentsOf:)`   |
+        | foundation  | refuted | reads a file: `Data(contentsOf:)`   |
+        | swift       | refuted | reads a file: `String(contentsOf:)` |
+        | initializer | refuted | reads a file: `String(contentsOf:)` |
+        | otherType   | pure    |                                     |
+        | append      | pure    |                                     |
+        | insert      | pure    |                                     |
+
+    Scenario: A file read counts when it names no type or is passed as a function
+      An implicit .init is the type its context declares. Where the syntax declares none, as for a call's argument, it
+      isn't taken for a read, because another type may have the same label.
+
+      Given the Swift file:
+        """swift
+        func result(_ url: URL) -> Data? { try? .init(contentsOf: url) }
+        func binding(_ url: URL) -> Data? { let data: Data? = try? .init(contentsOf: url); return data }
+        func fallback(_ url: URL) -> Data { (try? .init(contentsOf: url)) ?? Data() }
+        func passed(_ urls: [URL]) -> [String]? { try? urls.map(String.init(contentsOf:)) }
+        func image(_ url: URL) -> NSImage? { NSImage(contentsOf: url) }
+        func otherResult(_ blob: Blob) -> Buffer { .init(contentsOf: blob) }
+        func otherPassed(_ blobs: [Blob]) -> [Buffer] { blobs.map(Buffer.init(contentsOf:)) }
+        func argument(_ url: URL) -> Int { count(try? .init(contentsOf: url)) }
+        func parser(_ url: URL) -> XMLParser? { XMLParser(contentsOf: url) }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function    | verdict | reason                               |
+        | result      | refuted | reads a file: `Data(contentsOf:)`    |
+        | binding     | refuted | reads a file: `Data(contentsOf:)`    |
+        | fallback    | refuted | reads a file: `Data(contentsOf:)`    |
+        | passed      | refuted | reads a file: `String(contentsOf:)`  |
+        | image       | refuted | reads a file: `NSImage(contentsOf:)` |
+        | otherResult | pure    |                                      |
+        | otherPassed | pure    |                                      |
+        | argument    | pure    |                                      |
+        | parser      | pure    |                                      |
 
     Scenario: A clock, an identity or a setting is the same read with its module or .init written out
       The reason leaves the module out. Behind any other base, the name is another type's or function's.
