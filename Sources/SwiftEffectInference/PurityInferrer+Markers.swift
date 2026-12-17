@@ -230,7 +230,7 @@ extension PurityInferrer {
             if relaxes, TypePositionRelaxation.onlyNamesType(token, within: syntax) { continue }
             if let marker = Self.tokenMarker(token) { return marker }
             // A pre-filter, never a match: the fourth pass below matches only constructions.
-            if consultsConstruction, !mentionsConstructible, constructionFacts.mentions(token.text) {
+            if consultsConstruction, !mentionsConstructible, constructionFacts.mentions(token.unquotedName) {
                 mentionsConstructible = true
             }
         }
@@ -244,8 +244,7 @@ extension PurityInferrer {
         return constructionFacts.refutation(constructingIn: syntax)
     }
 
-    /// Whether `name` is in a token set, however it is spelled: the gate asks this of the name
-    /// without its backticks, which the token scan reads with them. (`now` is a marker only as a
+    /// Whether `name`, without its backticks, is in a token set. (`now` is a marker only as a
     /// base-less `.now`, which the gate refuses by itself; a parameter named `now` is the injection
     /// #30 is about.)
     static func isMarkerName(_ name: String) -> Bool {
@@ -262,29 +261,30 @@ extension PurityInferrer {
     /// position predicates recognise around a single token. The tree-wide passes stay in
     /// `refutingMarker(in:)`, which asks this first for every token, in source order.
     private static func tokenMarker(_ token: TokenSyntax) -> PurityRefutation? {
-        if Self.sideEffectMarkers.contains(token.text), Self.isMarkerPosition(token) {
-            return .sideEffectMarker(token.text)
+        let name = token.unquotedName
+        if Self.sideEffectMarkers.contains(name), Self.isMarkerPosition(token) {
+            return .sideEffectMarker(name)
         }
-        if Self.nondeterministicMarkers.contains(token.text), Self.isMarkerPosition(token) {
-            return .nondeterministicMarker(token.text)
+        if Self.nondeterministicMarkers.contains(name), Self.isMarkerPosition(token) {
+            return .nondeterministicMarker(name)
         }
-        if Self.baseLessNondeterministicMarkers.contains(token.text), Self.isBaseLessMember(token) {
-            return .nondeterministicMarker("." + token.text)
+        if Self.baseLessNondeterministicMarkers.contains(name), Self.isBaseLessMember(token) {
+            return .nondeterministicMarker("." + name)
         }
         if let type = Self.ambientCurrentType(of: token) {
             return .nondeterministicMarker(type + ".current")
         }
         if Self.isFreshConstruction(token) {
-            return .nondeterministicMarker(token.text + "()")
+            return .nondeterministicMarker(name + "()")
         }
-        if token.text == "now", Self.isBridgedNow(token) {
+        if name == "now", Self.isBridgedNow(token) {
             return .nondeterministicMarker("NSDate.now")
         }
         if Self.readsNowByDefault(token) {
-            return .nondeterministicMarker(token.text)
+            return .nondeterministicMarker(name)
         }
         if Self.isAmbientFormatting(token) {
-            return .nondeterministicMarker(token.text)
+            return .nondeterministicMarker(name)
         }
         return nil
     }
@@ -304,7 +304,7 @@ extension PurityInferrer {
         guard case .identifier = token.tokenKind else { return false }
         if let reference = token.parent?.as(DeclReferenceExprSyntax.self),
            reference.parent?.is(KeyPathPropertyComponentSyntax.self) == true {
-            return propertyMarkers.contains(token.text)
+            return propertyMarkers.contains(token.unquotedName)
         }
         return true
     }
@@ -319,19 +319,19 @@ extension PurityInferrer {
     /// The type whose `current` `token` names, when it is one of the `ambientCurrentTypes`:
     /// `Calendar` for the `current` of `Calendar.current`.
     static func ambientCurrentType(of token: TokenSyntax) -> String? {
-        guard token.text == "current",
+        guard token.unquotedName == "current",
               let reference = token.parent?.as(DeclReferenceExprSyntax.self),
               let member = reference.parent?.as(MemberAccessExprSyntax.self),
               member.declName.id == reference.id,
               let base = member.base?.as(DeclReferenceExprSyntax.self),
-              ambientCurrentTypes.contains(base.baseName.text) else { return nil }
-        return base.baseName.text
+              ambientCurrentTypes.contains(base.baseName.unquotedName) else { return nil }
+        return base.baseName.unquotedName
     }
 
     /// Whether `token` is one of the `freshConstructions` called without arguments, as
     /// `DateInterval()` or `DateInterval.init()`.
     static func isFreshConstruction(_ token: TokenSyntax) -> Bool {
-        guard freshConstructions.contains(token.text),
+        guard freshConstructions.contains(token.unquotedName),
               let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
         var callee = Syntax(reference)
         if let member = reference.parent?.as(MemberAccessExprSyntax.self), member.base?.id == reference.id,
@@ -350,13 +350,13 @@ extension PurityInferrer {
               let member = reference.parent?.as(MemberAccessExprSyntax.self),
               member.declName.id == reference.id,
               let base = member.base?.as(DeclReferenceExprSyntax.self) else { return false }
-        return base.baseName.text == "NSDate"
+        return base.baseName.unquotedName == "NSDate"
     }
 
     /// Whether `token` is one of the `nowByDefaultMembers` given no instant: read as a property,
     /// a key path's included, or called without arguments.
     static func readsNowByDefault(_ token: TokenSyntax) -> Bool {
-        guard nowByDefaultMembers.contains(token.text),
+        guard nowByDefaultMembers.contains(token.unquotedName),
               let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
         if reference.parent?.is(KeyPathPropertyComponentSyntax.self) == true { return true }
         guard let member = reference.parent?.as(MemberAccessExprSyntax.self),

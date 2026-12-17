@@ -1,12 +1,12 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
+index d28105e..d4d251a 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -314,7 +314,7 @@
+@@ -364,6 +364,6 @@ extension PurityInferrer {
          guard let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == member.id else {
              return true
          }
 -        return call.arguments.isEmpty && call.trailingClosure == nil
 +        return true
      }
- 
-     /// Whether `token` names a `formatted(…)` call that formats with the user's locale, time zone
+ }

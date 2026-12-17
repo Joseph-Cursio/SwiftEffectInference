@@ -170,9 +170,9 @@ struct RawDeclaration {
             guard let value = parameter.defaultValue?.value,
                   let cause = Self.judge(value, declaredAs: parameter.type, with: inferrer, facts: facts)
             else { continue }
-            let name = parameter.secondName?.text ?? parameter.firstName.text
+            let name = parameter.secondName?.unquotedName ?? parameter.firstName.unquotedName
             omitted.append(.init(
-                label: isUnlabelled ? "_" : parameter.firstName.text,
+                label: isUnlabelled ? "_" : parameter.firstName.unquotedName,
                 unlabelledPosition: isUnlabelled ? unlabelled : nil,
                 refutation: .refutingConstruction(
                     type: qualifiedName, via: .initializer(display),
@@ -197,7 +197,7 @@ struct RawDeclaration {
     static func wrapperCall(_ attribute: AttributeSyntax, hasInitialValue: Bool) -> CallShape {
         var labels = hasInitialValue ? ["wrappedValue"] : []
         if case .argumentList(let arguments)? = attribute.arguments {
-            labels += arguments.map { $0.label?.text ?? "_" }
+            labels += arguments.map { $0.label?.unquotedName ?? "_" }
         }
         return CallShape(ordinary: labels, trailing: [])
     }

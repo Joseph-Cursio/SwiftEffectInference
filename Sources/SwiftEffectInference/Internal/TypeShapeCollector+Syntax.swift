@@ -10,11 +10,11 @@ extension TypeShapeCollector {
     }
 
     static func declaredName(of node: Syntax) -> String? {
-        if let decl = node.as(StructDeclSyntax.self) { return decl.name.text }
-        if let decl = node.as(ClassDeclSyntax.self) { return decl.name.text }
-        if let decl = node.as(ActorDeclSyntax.self) { return decl.name.text }
-        if let decl = node.as(EnumDeclSyntax.self) { return decl.name.text }
-        if let decl = node.as(ProtocolDeclSyntax.self) { return decl.name.text }
+        if let decl = node.as(StructDeclSyntax.self) { return decl.name.unquotedName }
+        if let decl = node.as(ClassDeclSyntax.self) { return decl.name.unquotedName }
+        if let decl = node.as(ActorDeclSyntax.self) { return decl.name.unquotedName }
+        if let decl = node.as(EnumDeclSyntax.self) { return decl.name.unquotedName }
+        if let decl = node.as(ProtocolDeclSyntax.self) { return decl.name.unquotedName }
         if let decl = node.as(ExtensionDeclSyntax.self) {
             return components(of: decl.extendedType)?.joined(separator: ".") ?? decl.extendedType.trimmedDescription
         }
@@ -39,9 +39,9 @@ extension TypeShapeCollector {
     /// `A`, `A.B`, `A<G>` as a type → their names, generic arguments dropped; `nil` for any other
     /// type spelling.
     static func components(of type: TypeSyntax) -> [String]? {
-        if let identifier = type.as(IdentifierTypeSyntax.self) { return [identifier.name.text] }
+        if let identifier = type.as(IdentifierTypeSyntax.self) { return [identifier.name.unquotedName] }
         if let member = type.as(MemberTypeSyntax.self), let base = components(of: member.baseType) {
-            return base + [member.name.text]
+            return base + [member.name.unquotedName]
         }
         if let attributed = type.as(AttributedTypeSyntax.self) { return components(of: attributed.baseType) }
         return nil

@@ -1,0 +1,13 @@
+diff --git a/Sources/SwiftEffectInference/Internal/ConstructionChecker.swift b/Sources/SwiftEffectInference/Internal/ConstructionChecker.swift
+index af09244..347f802 100644
+--- a/Sources/SwiftEffectInference/Internal/ConstructionChecker.swift
++++ b/Sources/SwiftEffectInference/Internal/ConstructionChecker.swift
+@@ -132,7 +132,7 @@ final class ConstructionChecker: SourceAccurateSyntaxVisitor {
+     /// Whether `name` is spelled like a type: an uppercase letter after any leading underscores, or
+     /// after the backtick a raw identifier keeps.
+     static func isTypeName(_ name: String) -> Bool {
+-        name.drop { $0 == "_" || $0 == "`" }.first?.isUppercase == true
++        name.drop { $0 == "_" }.first?.isUppercase == true
+     }
+ 
+     /// `A`, `A.B`, `A<G>.B` as an expression → their names, or `nil` for anything that is not a

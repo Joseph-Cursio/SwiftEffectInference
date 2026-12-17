@@ -1,11 +1,12 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
+index d28105e..d29830c 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -300,7 +300,7 @@
+@@ -350,7 +350,7 @@ extension PurityInferrer {
                let member = reference.parent?.as(MemberAccessExprSyntax.self),
                member.declName.id == reference.id,
                let base = member.base?.as(DeclReferenceExprSyntax.self) else { return false }
--        return base.baseName.text == "NSDate"
+-        return base.baseName.unquotedName == "NSDate"
 +        return false
      }
  

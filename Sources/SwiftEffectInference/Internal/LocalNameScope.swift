@@ -336,18 +336,26 @@ enum LocalNameScope {
 }
 
 extension TokenSyntax {
-    /// The name this token spells, without backticks: `` `time` `` and `time` are one name. A
-    /// non-ASCII scalar is spelled out (`\u{212A}`): `String` compares canonically, so a Kelvin sign
-    /// would otherwise equal an ASCII `K` here, and the compiler compares scalars.
+    /// The name this token spells, without backticks: `` `time` `` and `time` are one name. The
+    /// passes that refute a body compare this, never `text`, which keeps them (#38).
     ///
     /// A raw identifier that is no plain name (`` `Locale.Language` ``, `` `a b` ``) keeps its
     /// backticks, so that it never equals a dotted path or another spelling.
-    var bareName: String {
-        var name = identifier?.name ?? text
-        let plain = name.unicodeScalars.allSatisfy {
+    var unquotedName: String {
+        let text = text
+        // Every token of every body is asked, and almost none has backticks.
+        guard text.hasPrefix("`"), let name = identifier?.name else { return text }
+        let isPlain = name.unicodeScalars.allSatisfy {
             $0 == "_" || $0 == "$" || CharacterSet.alphanumerics.contains($0) || !$0.isASCII
         }
-        if text.hasPrefix("`"), !plain { name = "`" + name + "`" }
+        return isPlain ? name : "`" + name + "`"
+    }
+
+    /// `unquotedName` with each non-ASCII scalar spelled out (`\u{212A}`): `String` compares
+    /// canonically, so a Kelvin sign would otherwise equal an ASCII `K` here, and the compiler
+    /// compares scalars.
+    var bareName: String {
+        let name = unquotedName
         guard !name.unicodeScalars.allSatisfy(\.isASCII) else { return name }
         return name.unicodeScalars.map { $0.isASCII ? String($0) : "\\u{\(String($0.value, radix: 16))}" }.joined()
     }

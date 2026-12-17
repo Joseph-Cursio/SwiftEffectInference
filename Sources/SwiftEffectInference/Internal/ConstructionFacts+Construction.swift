@@ -202,7 +202,7 @@ extension ConstructionFacts {
         if let dictionary = type.as(DictionaryTypeSyntax.self) { return decodedComponents(of: dictionary.value) }
         if let identifier = type.as(IdentifierTypeSyntax.self), let generics = identifier.genericArgumentClause {
             let arguments = generics.arguments.compactMap { $0.argument.as(TypeSyntax.self) }
-            return [[identifier.name.text]] + arguments.flatMap(decodedComponents)
+            return [[identifier.name.unquotedName]] + arguments.flatMap(decodedComponents)
         }
         return TypeShapeCollector.components(of: type).map { [$0] } ?? []
     }

@@ -94,8 +94,8 @@ extension ConstructionChecker {
                 let elements = Array(tupleType.elements)
                 // A labelled element binds by label — `(b: …, a: …)` against `(a: A, b: B)` is a
                 // legal shuffle — and an unlabelled one by position.
-                if let label = labeled.label?.text,
-                   let named = elements.first(where: { $0.firstName?.text == label }) {
+                if let label = labeled.label?.unquotedName,
+                   let named = elements.first(where: { $0.firstName?.unquotedName == label }) {
                     return .type(named.type)
                 }
                 return offset < elements.count ? .type(elements[offset].type) : nil
@@ -151,11 +151,11 @@ extension ConstructionChecker {
         var name: String?
         if let reference = left.as(DeclReferenceExprSyntax.self) {
             if reference.baseName.tokenKind == .keyword(.self) { return [.selfType] }
-            if Self.isLocallyBound(reference.baseName.text, at: Syntax(left)) { return [] }
-            name = reference.baseName.text
+            if Self.isLocallyBound(reference.baseName.unquotedName, at: Syntax(left)) { return [] }
+            name = reference.baseName.unquotedName
         } else if let member = left.as(MemberAccessExprSyntax.self),
                   member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
-            name = member.declName.baseName.text
+            name = member.declName.baseName.unquotedName
         }
         guard let name, let innermost = ConstructionFacts.enclosingTypeChain(of: Syntax(left)).last else { return [] }
         let members = facts.memberTypes[innermost.name]?[name] ?? []
@@ -203,7 +203,7 @@ extension ConstructionChecker {
     }
 
     private static func binds(_ name: String, _ parameters: FunctionParameterClauseSyntax) -> Bool {
-        parameters.parameters.contains { ($0.secondName ?? $0.firstName).text == name }
+        parameters.parameters.contains { ($0.secondName ?? $0.firstName).unquotedName == name }
     }
 
     /// Whether a pattern anywhere in `body` binds `name`: `let`, `var`, `for`, `if let`, `case let`.
@@ -217,7 +217,7 @@ extension ConstructionChecker {
                 super.init(viewMode: .sourceAccurate)
             }
             override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
-                if node.identifier.text == name { found = true }
+                if node.identifier.unquotedName == name { found = true }
                 return .skipChildren
             }
         }
@@ -229,10 +229,10 @@ extension ConstructionChecker {
     private static func closureParameterNames(_ closure: ClosureExprSyntax) -> [String] {
         switch closure.signature?.parameterClause {
         case .simpleInput(let shorthand):
-            return shorthand.map(\.name.text)
+            return shorthand.map(\.name.unquotedName)
 
         case .parameterClause(let clause):
-            return clause.parameters.map { ($0.secondName ?? $0.firstName).text }
+            return clause.parameters.map { ($0.secondName ?? $0.firstName).unquotedName }
 
         case nil:
             return []
@@ -257,7 +257,7 @@ extension ConstructionChecker {
 
     static func arrayElement(of type: TypeSyntax) -> TypeSyntax? {
         if let array = type.as(ArrayTypeSyntax.self) { return array.element }
-        if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Array",
+        if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.unquotedName == "Array",
            let argument = identifier.genericArgumentClause?.arguments.first {
             return argument.argument.as(TypeSyntax.self)
         }

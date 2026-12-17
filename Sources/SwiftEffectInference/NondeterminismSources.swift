@@ -154,16 +154,16 @@ public enum NondeterminismSources {
         // `Date()`, `UUID()`, `ContinuousClock()`, `arc4random()` — a bare type
         // or function name callee.
         if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
-            return source(ofCallee: reference.baseName.text, in: call, found: found)
+            return source(ofCallee: reference.baseName.unquotedName, in: call, found: found)
         }
 
         // `Task.sleep(…)`, `DispatchTime.now()`, `Int.random(in:)`,
         // `array.shuffled()` — a member callee.
         guard let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
-        let memberName = member.declName.baseName.text
+        let memberName = member.declName.baseName.unquotedName
 
         if let base = member.base?.as(DeclReferenceExprSyntax.self) {
-            let typeName = base.baseName.text
+            let typeName = base.baseName.unquotedName
             if typeName == "Task", memberName == "sleep", !sleepsOnSuppliedClock(call) {
                 return found(.timedSuspension, "Task.sleep")
             }
@@ -193,7 +193,7 @@ public enum NondeterminismSources {
             if call.arguments.isEmpty {
                 return found(.wallClockNow, "Date()")
             }
-            if call.arguments.first?.label?.text == "timeIntervalSinceNow" {
+            if call.arguments.first?.label?.unquotedName == "timeIntervalSinceNow" {
                 // Reported under its own spelling, not folded into `Date()`:
                 // a diagnostic naming the initializer the author wrote is
                 // the difference between "this reads the clock" and "which
@@ -228,8 +228,8 @@ public enum NondeterminismSources {
     /// not a type, and reading an injected clock is reproducible.
     public static func source(of member: MemberAccessExprSyntax) -> NondeterminismSource? {
         guard let base = member.base?.as(DeclReferenceExprSyntax.self) else { return nil }
-        let typeName = base.baseName.text
-        let memberName = member.declName.baseName.text
+        let typeName = base.baseName.unquotedName
+        let memberName = member.declName.baseName.unquotedName
         let position = member.positionAfterSkippingLeadingTrivia
 
         if memberName == "now", let kind = nowKind(ofType: typeName) {
@@ -248,12 +248,12 @@ public enum NondeterminismSources {
     /// `Task.sleep(for:tolerance:clock:)` sleeps on the clock it was handed.
     /// `Task.sleep(for:)` and `Task.sleep(nanoseconds:)` fall back to the host's.
     static func sleepsOnSuppliedClock(_ call: FunctionCallExprSyntax) -> Bool {
-        call.arguments.contains { $0.label?.text == "clock" }
+        call.arguments.contains { $0.label?.unquotedName == "clock" }
     }
 
     /// `Int.random(in: r, using: &rng)` is reproducible from a seed — the
     /// testable form — so only the system-RNG spellings are sources.
     static func drawsFromSuppliedGenerator(_ call: FunctionCallExprSyntax) -> Bool {
-        call.arguments.contains { $0.label?.text == "using" }
+        call.arguments.contains { $0.label?.unquotedName == "using" }
     }
 }

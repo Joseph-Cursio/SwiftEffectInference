@@ -113,11 +113,11 @@ struct CallShape: Hashable {
     /// Built from the arguments alone, so the callee's spelling — `T<G>(…)`, `Outer.T(…)` — never
     /// costs the shape.
     init(_ call: FunctionCallExprSyntax) {
-        ordinary = call.arguments.map { $0.label?.text ?? "_" }
+        ordinary = call.arguments.map { $0.label?.unquotedName ?? "_" }
         var closureLabels: [String] = []
         if call.trailingClosure != nil {
             closureLabels.append("_")
-            closureLabels += call.additionalTrailingClosures.map(\.label.text)
+            closureLabels += call.additionalTrailingClosures.map(\.label.unquotedName)
         }
         trailing = closureLabels
     }
@@ -264,7 +264,7 @@ extension DeclarationShape {
             name: "init",
             parameters: declaration.signature.parameterClause.parameters.map { param in
                 Parameter(
-                    label: param.firstName.text.isEmpty ? "_" : param.firstName.text,
+                    label: param.firstName.unquotedName.isEmpty ? "_" : param.firstName.unquotedName,
                     hasDefault: param.defaultValue != nil,
                     isVariadic: param.ellipsis != nil
                 )

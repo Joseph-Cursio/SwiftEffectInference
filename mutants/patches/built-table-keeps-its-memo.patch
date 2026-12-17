@@ -1,12 +1,13 @@
 diff --git a/Sources/SwiftEffectInference/ConstructionFacts.swift b/Sources/SwiftEffectInference/ConstructionFacts.swift
+index 5f5572a..85396a0 100644
 --- a/Sources/SwiftEffectInference/ConstructionFacts.swift
 +++ b/Sources/SwiftEffectInference/ConstructionFacts.swift
-@@ -183,7 +183,7 @@
+@@ -188,7 +188,7 @@ public struct ConstructionFacts: Sendable, Equatable {
          }
          // The table leaves the build without it — a consumer may share the table between threads —
          // but with what names were found to mean, which no pass changes.
 -        facts.memo = .init(instance: nil, settled: passMemo.settled)
 +        facts.memo = .init(instance: passMemo, settled: passMemo.settled)
+         facts.packageNames = PackageNames.build(from: sources)
          return facts
      }
- 
