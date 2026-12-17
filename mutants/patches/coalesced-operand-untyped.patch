@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/Internal/ConstructionChecker+ExpectedTypes.swift b/Sources/SwiftEffectInference/Internal/ConstructionChecker+ExpectedTypes.swift
+--- a/Sources/SwiftEffectInference/Internal/ConstructionChecker+ExpectedTypes.swift
++++ b/Sources/SwiftEffectInference/Internal/ConstructionChecker+ExpectedTypes.swift
+@@ -83,7 +83,7 @@
+         guard let index = elements.firstIndex(where: { $0.id == node.id }) else { return [] }
+         if index == 0 {
+             let operators = stride(from: 1, to: elements.count, by: 2).map { elements[$0] }
+-            return operators.allSatisfy(Self.isNilCoalescing) ? expectations(of: sequence) : []
++            return operators.isEmpty ? expectations(of: sequence) : []
+         }
+         let preceding = elements[index - 1]
+         if preceding.is(AssignmentExprSyntax.self), index >= 2 { return assignmentTargets(elements[index - 2]) }

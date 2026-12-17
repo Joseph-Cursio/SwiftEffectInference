@@ -26,9 +26,9 @@ import Testing
 @Suite("A file read is an impurity even when `try?` hides it")
 struct FileSystemReadPurityTests {
 
-    private let inferrer = PurityInferrer()
+    let inferrer = PurityInferrer()
 
-    private func firstFunction(in source: String) throws -> FunctionDeclSyntax {
+    func firstFunction(in source: String) throws -> FunctionDeclSyntax {
         let tree = Parser.parse(source: source)
         return try #require(
             tree.statements.lazy.compactMap { $0.item.as(FunctionDeclSyntax.self) }.first

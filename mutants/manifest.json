@@ -793,6 +793,46 @@
       "expected": "killed",
       "test": "notAQualifiedRead",
       "label": "a type that shares a file-reading type's name is that type — Other.Data(contentsOf:) refutes a pure function"
+    },
+    {
+      "id": "implicit-read-unmatched",
+      "patch": "patches/implicit-read-unmatched.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "implicitRead",
+      "label": "an implicit .init(contentsOf:) is not read as the type its context declares — the function is pure"
+    },
+    {
+      "id": "implicit-read-without-a-type",
+      "patch": "patches/implicit-read-without-a-type.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "implicitInitOfAnotherType",
+      "label": "an implicit .init(contentsOf:) reads a file whatever its context declares — another type's initializer refutes"
+    },
+    {
+      "id": "read-passed-as-function-unmatched",
+      "patch": "patches/read-passed-as-function-unmatched.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "readPassedAsFunction",
+      "label": "String.init(contentsOf:) passed as a function is not a read — the function is pure"
+    },
+    {
+      "id": "coalesced-operand-untyped",
+      "patch": "patches/coalesced-operand-untyped.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "implicitRead",
+      "label": "the left side of ?? takes no type from its context — (try? .init(contentsOf: u)) ?? Data() is pure"
+    },
+    {
+      "id": "first-operand-typed-past-any-operator",
+      "patch": "patches/first-operand-typed-past-any-operator.patch",
+      "shape": "purity-implicit-read",
+      "expected": "killed",
+      "test": "implicitInitOfAnotherType",
+      "label": "the first operand takes the sequence's type past operators other than ?? — a comparison's operand is taken for the ternary's result"
     }
   ]
 }

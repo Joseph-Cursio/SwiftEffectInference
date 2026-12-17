@@ -1,11 +1,10 @@
 diff --git a/Sources/SwiftEffectInference/FileReadChecker.swift b/Sources/SwiftEffectInference/FileReadChecker.swift
-index 7d44f39..808a31b 100644
 --- a/Sources/SwiftEffectInference/FileReadChecker.swift
 +++ b/Sources/SwiftEffectInference/FileReadChecker.swift
-@@ -52,7 +52,6 @@ final class FileReadChecker: SourceAccurateSyntaxVisitor {
-             }
-         }
-         guard let type, let path = ConstructionChecker.typeComponents(of: type), let name = path.last,
+@@ -99,7 +99,6 @@
+     /// The file-reading type `path` names, bare or behind its module.
+     private static func fileReadingType(at path: [String]) -> String? {
+         guard let name = path.last,
 -              path.count == 1 || (path.count == 2 && modules.contains(path[0])),
                fileReadingTypes.contains(name)
          else { return nil }
