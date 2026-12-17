@@ -8,6 +8,6 @@ index d28105e..1811f13 100644
          for token in syntax.tokens(viewMode: .sourceAccurate) {
 -            if relaxes, TypePositionRelaxation.onlyNamesType(token, within: syntax) { continue }
 +            if false, relaxes, TypePositionRelaxation.onlyNamesType(token, within: syntax) { continue }
-             if let marker = Self.tokenMarker(token) { return marker }
+             if let marker = Self.tokenMarker(token, within: syntax) { return marker }
              // A pre-filter, never a match: the fourth pass below matches only constructions.
              if consultsConstruction, !mentionsConstructible, constructionFacts.mentions(token.unquotedName) {

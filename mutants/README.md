@@ -143,6 +143,10 @@ Requires a clean working tree.
 | `unwrapped-self-is-a-local` | captured-write | killed | `unwrappedCapture` |
 | `static-call-mutates-its-type` | captured-write | killed | `readingCall` |
 | `getter-effects-unread` | getter-effect | killed | `declaredEffectRefutes` |
+| `base-less-current-unmatched` | purity-base-less-current | killed | `baseLessCurrent` |
+| `current-case-pattern-refuted` | purity-base-less-current | killed | `notBaseLess` |
+| `current-default-untyped` | purity-base-less-current | killed | `currentDefaultWitness` |
+| `closure-in-default-typed` | purity-base-less-current | killed | `closureInDefault` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -155,7 +159,8 @@ the twenty-two for the unspelled reads, and the seven for
 signature's, and the two for qualified file reads, and the five for those that
 name no type, and the four for #39's closures, and the two for #47's qualified
 traps, and the four for qualified sources, and the five for #40's captured
-writes, and the one for #41's getters, likewise.
+writes, and the one for #41's getters, and the four for
+#42's base-less `.current`, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -375,6 +380,15 @@ a static function, from counting as a write to `Totals`. All five verified kille
 [#41](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/41): the accessor
 form never read a getter's `throws` or `async`, so `get async { await fetch() }` was
 `.pure`. The mutant puts that back. Verified killed.
+
+## `purity-base-less-current`: a setting read through its contextual type
+
+[#42](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/42): `.current`
+was matched only with its type written, or in a default through the parameter's type,
+so `func calendar() -> Calendar { .current }` was `.pure`. The first mutant puts that
+back. The other three each drop one exception to the rule: a `case .current:`
+pattern, a default judged with its declared type, and a closure in such a default,
+which is judged as a body. All four verified killed.
 
 ## Adding a mutant
 

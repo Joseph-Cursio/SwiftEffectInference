@@ -604,3 +604,23 @@ Feature: Purity of a function
         | otherType   | pure    |                                                                               |
         | method      | pure    |                                                                               |
         | handedIn    | pure    |                                                                               |
+
+    Scenario: A base-less .current in a body reads the settings, whatever type it is
+      A default's .current is read with the parameter's type, as the scenarios about defaults show. In a body, the type
+      is often written nowhere, as in an assignment or an argument, so any .current refutes. A case pattern matches an
+      enum's case.
+
+      Given the Swift file:
+        """swift
+        func calendar() -> Calendar { .current }
+        func same(_ a: Date, _ b: Date) -> Bool { let cal: Calendar = .current; return cal.isDate(a, inSameDayAs: b) }
+        func format(_ formatter: NumberFormatter) { formatter.locale = .current }
+        func level(_ mode: Mode) -> Int { switch mode { case .current: 1; case .legacy: 0 } }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function | verdict | reason                                          |
+        | calendar | refuted | references the nondeterminism marker `.current` |
+        | same     | refuted | references the nondeterminism marker `.current` |
+        | format   | refuted | references the nondeterminism marker `.current` |
+        | level    | pure    |                                                 |

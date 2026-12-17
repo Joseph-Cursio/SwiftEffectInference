@@ -1,0 +1,11 @@
+diff --git a/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift b/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
+--- a/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
++++ b/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
+@@ -38,7 +38,6 @@
+                 || clause.parent?.as(PatternBindingSyntax.self)?.typeAnnotation != nil else { return false }
+         var node = token.parent
+         while let ancestor = node {
+-            if ancestor.is(ClosureExprSyntax.self) { return false }
+             if ancestor.id == root.id { return true }
+             node = ancestor.parent
+         }

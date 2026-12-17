@@ -961,6 +961,38 @@
       "expected": "killed",
       "test": "declaredEffectRefutes",
       "label": "a getter's throws and async are never read — { get throws { try load() } } is pure"
+    },
+    {
+      "id": "base-less-current-unmatched",
+      "patch": "patches/base-less-current-unmatched.patch",
+      "shape": "purity-base-less-current",
+      "expected": "killed",
+      "test": "baseLessCurrent",
+      "label": "a base-less .current in a body is never matched — { .current } is pure"
+    },
+    {
+      "id": "current-case-pattern-refuted",
+      "patch": "patches/current-case-pattern-refuted.patch",
+      "shape": "purity-base-less-current",
+      "expected": "killed",
+      "test": "notBaseLess",
+      "label": "a case pattern is read as a setting — switch arm { case .current: … } refutes"
+    },
+    {
+      "id": "current-default-untyped",
+      "patch": "patches/current-default-untyped.patch",
+      "shape": "purity-base-less-current",
+      "expected": "killed",
+      "test": "currentDefaultWitness",
+      "label": "a typed default's .current refutes by token — the witness loses Calendar"
+    },
+    {
+      "id": "closure-in-default-typed",
+      "patch": "patches/closure-in-default-typed.patch",
+      "shape": "purity-base-less-current",
+      "expected": "killed",
+      "test": "closureInDefault",
+      "label": "a closure in a default is judged with the parameter's type — { .current } there is pure"
     }
   ]
 }

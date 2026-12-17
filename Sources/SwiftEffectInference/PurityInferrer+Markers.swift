@@ -228,7 +228,7 @@ extension PurityInferrer {
         var mentionsConstructible = false
         for token in syntax.tokens(viewMode: .sourceAccurate) {
             if relaxes, TypePositionRelaxation.onlyNamesType(token, within: syntax) { continue }
-            if let marker = Self.tokenMarker(token) { return marker }
+            if let marker = Self.tokenMarker(token, within: syntax) { return marker }
             // A pre-filter, never a match: the fourth pass below matches only constructions.
             if consultsConstruction, !mentionsConstructible, constructionFacts.mentions(token.unquotedName) {
                 mentionsConstructible = true
@@ -260,7 +260,7 @@ extension PurityInferrer {
     /// The marker `token` refutes by itself, or `nil`: the token sets, and the shapes the
     /// position predicates recognise around a single token. The tree-wide passes stay in
     /// `refutingMarker(in:)`, which asks this first for every token, in source order.
-    private static func tokenMarker(_ token: TokenSyntax) -> PurityRefutation? {
+    private static func tokenMarker(_ token: TokenSyntax, within root: Syntax) -> PurityRefutation? {
         let name = token.unquotedName
         if Self.sideEffectMarkers.contains(name), Self.isMarkerPosition(token) {
             return .sideEffectMarker(name)
@@ -270,6 +270,9 @@ extension PurityInferrer {
         }
         if Self.baseLessNondeterministicMarkers.contains(name), Self.isBaseLessMember(token) {
             return .nondeterministicMarker("." + name)
+        }
+        if Self.isBaseLessCurrent(token, within: root) {
+            return .nondeterministicMarker(".current")
         }
         if let type = Self.ambientCurrentType(of: token) {
             return .nondeterministicMarker(type + ".current")
