@@ -1,0 +1,11 @@
+diff --git a/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift b/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
+--- a/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
++++ b/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
+@@ -19,7 +19,6 @@
+     /// the process detects. Before patterns were left out, `case .current:` was an eleventh.
+     static func isBaseLessCurrent(_ token: TokenSyntax, within root: Syntax) -> Bool {
+         token.unquotedName == "current" && isBaseLessMember(token) && !isCasePattern(token)
+-            && !isJudgedWithItsType(token, within: root)
+     }
+ 
+     /// Whether the member `token` names is a `case` pattern, called or not: `case .current:`.

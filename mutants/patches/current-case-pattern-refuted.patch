@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift b/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
+--- a/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
++++ b/Sources/SwiftEffectInference/PurityInferrer+BaseLessCurrent.swift
+@@ -18,7 +18,7 @@
+     /// rule refutes 10 more, each passing `environment: .current`, which reads the Swift version
+     /// the process detects. Before patterns were left out, `case .current:` was an eleventh.
+     static func isBaseLessCurrent(_ token: TokenSyntax, within root: Syntax) -> Bool {
+-        token.unquotedName == "current" && isBaseLessMember(token) && !isCasePattern(token)
++        token.unquotedName == "current" && isBaseLessMember(token)
+             && !isJudgedWithItsType(token, within: root)
+     }
+ 
