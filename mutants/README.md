@@ -120,6 +120,13 @@ Requires a clean working tree.
 | `raw-identifier-not-a-type` | purity-backticks | killed | `rawIdentifierType` |
 | `signature-keeps-backticks` | signature-backticks | killed | `declaredEffect` |
 | `escaped-init-is-the-initializer` | signature-backticks | killed | `distinctNames` |
+| `qualified-read-unmatched` | purity-qualified-read | killed | `qualifiedRead` |
+| `read-matched-behind-any-base` | purity-qualified-read | killed | `notAQualifiedRead` |
+| `implicit-read-unmatched` | purity-implicit-read | killed | `implicitRead` |
+| `implicit-read-without-a-type` | purity-implicit-read | killed | `implicitInitOfAnotherType` |
+| `read-passed-as-function-unmatched` | purity-implicit-read | killed | `readPassedAsFunction` |
+| `coalesced-operand-untyped` | purity-implicit-read | killed | `implicitRead` |
+| `first-operand-typed-past-any-operator` | purity-implicit-read | killed | `implicitInitOfAnotherType` |
 | `inferred-effects-unread` | closure-inferred-effect | killed | `uncaughtTry` |
 | `caught-error-still-throws` | closure-inferred-effect | killed | `handledError` |
 | `any-catch-takes-every-error` | closure-inferred-effect | killed | `uncaughtTry` |
@@ -137,7 +144,8 @@ refute (§26.3.1). All ten verified killed; the construction mutants below,
 forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
 #30's type positions, and the two for #38's backticks, and the two for a
-signature's, and the four for #39's closures, and the four for qualified
+signature's, and the two for qualified file reads, and the five for those that
+name no type, and the four for #39's closures, and the four for qualified
 sources, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
@@ -297,6 +305,24 @@ backticks never matches its own call. The first mutant keeps them. The second
 drops them from the names that mean something else without them: `x.init()`
 constructs, and only ``x.`init`()`` calls a method named `init`. Both verified
 killed.
+
+## `purity-qualified-read`: a file read with its type spelled out
+
+`Foundation.Data(contentsOf: u)` and `String.init(contentsOf: u)` are member
+accesses, so `FileReadChecker` matched neither and, behind a `try?`, the function was
+`.pure`. The first mutant puts that back. The second takes any base for the module,
+so `Other.Data(contentsOf:)`, another type with the same name, refutes. Both verified
+killed.
+
+## `purity-implicit-read`: a file read that names no type, or is not called
+
+`try? .init(contentsOf: u)` is a `Data` only because its context says so, and
+`String.init(contentsOf:)` passed to `map` is not a call. The first and third mutants
+lose one each. The second refutes every `.init(contentsOf:)`, which a collection of the
+package's own may have. The last two are about `(try? .init(contentsOf: u)) ?? Data()`,
+the usual way to swallow a failed read: one gives the left side of `??` no type, and the
+other gives a type to the first operand of any expression that has a `??` in it. All
+five verified killed.
 
 ## `closure-inferred-effect`: what a closure does without saying so
 

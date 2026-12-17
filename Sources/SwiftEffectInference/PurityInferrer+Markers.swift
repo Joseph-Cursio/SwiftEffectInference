@@ -234,7 +234,7 @@ extension PurityInferrer {
                 mentionsConstructible = true
             }
         }
-        let fileRead = FileReadChecker()
+        let fileRead = FileReadChecker(facts: constructionFacts)
         fileRead.walk(syntax)
         if let read = fileRead.fileRead { return .fileRead(read) }
         let checker = NondeterminismChecker()

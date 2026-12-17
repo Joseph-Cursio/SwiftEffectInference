@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/FileReadChecker.swift b/Sources/SwiftEffectInference/FileReadChecker.swift
+--- a/Sources/SwiftEffectInference/FileReadChecker.swift
++++ b/Sources/SwiftEffectInference/FileReadChecker.swift
+@@ -80,7 +80,7 @@
+               member.declName.baseName.tokenKind == .keyword(.`init`)
+         else { return Self.fileReadingType(constructedBy: call.calledExpression) }
+         return ConstructionChecker(facts: facts).expectedTypes(of: Syntax(call))
+-            .lazy.compactMap(Self.fileReadingType(at:)).first
++            .lazy.compactMap(Self.fileReadingType(at:)).first ?? "Data"
+     }
+ 
+     /// The file-reading type `callee` constructs, without its module: `Data` for `Data`,

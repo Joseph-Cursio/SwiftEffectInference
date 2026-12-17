@@ -67,6 +67,18 @@ extension ConstructionPurityProbeTests {
         #expect(try refuted("f", in: "struct Item { let id = UUID(); var title = \"\" }\n" + function), "\(function)")
     }
 
+    /// Without arguments there is no shape to match, so only the context can name the type.
+    @Test("an unlabelled .init is typed before ?? and by an optional binding", arguments: [
+        "func f(_ t: Token) -> Token { .init() ?? t }",
+        "func f(_ t: Token) -> Token { let new: Token = .init() ?? t; return new }",
+        "func f() -> Int { if let t: Token = .init() { t.count } else { 0 } }",
+        "func f() -> Int { guard let t: Token = .init() else { return 0 }; return t.count }",
+    ])
+    func unlabelledInitializerPositions(function: String) throws {
+        let token = "struct Token { let id = UUID(); let count = 1; init?() {} }\n"
+        #expect(try refuted("f", in: token + function), "\(function)")
+    }
+
     @Test("self = .init(…) in an initializer constructs Self")
     func selfAssignment() throws {
         #expect(try refuted("f", in: """

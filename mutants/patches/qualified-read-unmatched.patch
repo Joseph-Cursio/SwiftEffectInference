@@ -1,0 +1,13 @@
+diff --git a/Sources/SwiftEffectInference/FileReadChecker.swift b/Sources/SwiftEffectInference/FileReadChecker.swift
+index 7d44f39..71acf23 100644
+--- a/Sources/SwiftEffectInference/FileReadChecker.swift
++++ b/Sources/SwiftEffectInference/FileReadChecker.swift
+@@ -44,7 +44,7 @@ final class FileReadChecker: SourceAccurateSyntaxVisitor {
+     /// The file-reading type `callee` constructs, without its module: `Data` for `Data`,
+     /// `Foundation.Data`, `Data.init` and `Data.self.init`.
+     private static func fileReadingType(constructedBy callee: ExprSyntax) -> String? {
+-        var type: ExprSyntax? = callee
++        var type: ExprSyntax? = callee.is(DeclReferenceExprSyntax.self) ? callee : nil
+         for suffix in [Keyword.`init`, .`self`] {
+             if let member = type?.as(MemberAccessExprSyntax.self),
+                member.declName.baseName.tokenKind == .keyword(suffix) {
