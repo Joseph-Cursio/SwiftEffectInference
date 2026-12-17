@@ -44,8 +44,7 @@ public enum PurityVerdict: Sendable, Equatable {
 ///
 /// `.pure` is meant to say *no side effects, deterministic, and total*. What this
 /// type establishes is narrower: **nothing it looks for was found in the function
-/// itself**. See *What it does not look at* below for the rest, which is the
-/// caller's to rule out.
+/// itself**. The rest, listed below, is the caller's to rule out.
 ///
 /// This is the **canonical** purity oracle for the ecosystem. Purity is a
 /// *conjunctive* property — a function is `.pure` only when **none** of the
@@ -82,10 +81,8 @@ public enum PurityVerdict: Sendable, Equatable {
 /// test runs a `.pure` function in-process and asserts a law over random
 /// inputs). So within what it looks at, this inferrer is conservative by
 /// construction: any doubt whether a name is a marker refutes purity. A missed
-/// refuter would be unsound, so the marker sets err toward flagging.
-///
-/// That does not extend to what it does not look at. A `.pure` from here alone
-/// can still be wrong about a callee, about state, or about a trap off the list.
+/// refuter would be unsound, so the marker sets err toward flagging. A `.pure`
+/// can still be wrong about what it does not look at.
 ///
 /// ## History
 ///
@@ -341,8 +338,7 @@ public struct PurityInferrer: Sendable {
         }
     }
 
-    /// The effect half of purity, over any body: no I/O, no nondeterminism, and none of the traps
-    /// `TotalityChecker` knows.
+    /// The effect half of purity, over any body: no I/O, no nondeterminism, no known trap.
     ///
     /// The order is the one every entry point relies on — markers, then totality —
     /// so the witness a consumer sees does not depend on which door it came in by.
