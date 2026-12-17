@@ -177,7 +177,7 @@ extension ConstructionFacts {
         var current: Syntax? = site
         while let ancestor = current {
             if let clause = genericParameters(of: ancestor),
-               clause.parameters.contains(where: { $0.name.text == name }) {
+               clause.parameters.contains(where: { $0.name.unquotedName == name }) {
                 return true
             }
             if let items = ancestor.as(CodeBlockItemListSyntax.self) {
@@ -203,11 +203,11 @@ extension ConstructionFacts {
     }
 
     private static func localTypeName(of decl: DeclSyntax) -> String? {
-        if let alias = decl.as(TypeAliasDeclSyntax.self) { return alias.name.text }
-        if let type = decl.as(StructDeclSyntax.self) { return type.name.text }
-        if let type = decl.as(ClassDeclSyntax.self) { return type.name.text }
-        if let type = decl.as(EnumDeclSyntax.self) { return type.name.text }
-        if let type = decl.as(ActorDeclSyntax.self) { return type.name.text }
+        if let alias = decl.as(TypeAliasDeclSyntax.self) { return alias.name.unquotedName }
+        if let type = decl.as(StructDeclSyntax.self) { return type.name.unquotedName }
+        if let type = decl.as(ClassDeclSyntax.self) { return type.name.unquotedName }
+        if let type = decl.as(EnumDeclSyntax.self) { return type.name.unquotedName }
+        if let type = decl.as(ActorDeclSyntax.self) { return type.name.unquotedName }
         return nil
     }
 

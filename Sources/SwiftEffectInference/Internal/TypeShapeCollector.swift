@@ -22,37 +22,37 @@ final class TypeShapeCollector: SyntaxVisitor {
     ]
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node, name: node.name.text, kind: .structure, isFinal: true)
+        record(node, name: node.name.unquotedName, kind: .structure, isFinal: true)
         return .visitChildren
     }
 
     override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
         let isFinal = node.modifiers.contains { $0.name.tokenKind == .keyword(.final) }
-        record(node, name: node.name.text, kind: .classOrActor, isFinal: isFinal)
+        record(node, name: node.name.unquotedName, kind: .classOrActor, isFinal: isFinal)
         return .visitChildren
     }
 
     override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node, name: node.name.text, kind: .classOrActor, isFinal: true)
+        record(node, name: node.name.unquotedName, kind: .classOrActor, isFinal: true)
         return .visitChildren
     }
 
     override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node, name: node.name.text, kind: .enumeration, isFinal: true)
+        record(node, name: node.name.unquotedName, kind: .enumeration, isFinal: true)
         return .visitChildren
     }
 
     override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        protocolNames.insert(node.name.text)
-        protocolParents[node.name.text, default: []] += Self.inheritedNames(node.inheritanceClause)
+        protocolNames.insert(node.name.unquotedName)
+        protocolParents[node.name.unquotedName, default: []] += Self.inheritedNames(node.inheritanceClause)
         // `protocol Fancy where Self: Seedable` refines Seedable as surely as `: Seedable` does.
         for requirement in node.genericWhereClause?.requirements ?? [] {
             guard case .conformanceRequirement(let conformance) = requirement.requirement,
                   conformance.leftType.trimmedDescription == "Self" else { continue }
             if let composition = conformance.rightType.as(CompositionTypeSyntax.self) {
-                protocolParents[node.name.text, default: []] += Self.lastComponents(of: composition)
+                protocolParents[node.name.unquotedName, default: []] += Self.lastComponents(of: composition)
             } else if let name = Self.components(of: conformance.rightType)?.last {
-                protocolParents[node.name.text, default: []].append(name)
+                protocolParents[node.name.unquotedName, default: []].append(name)
             }
         }
         return .visitChildren
@@ -73,9 +73,9 @@ final class TypeShapeCollector: SyntaxVisitor {
     override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
         let value = node.initializer.value
         if let composition = value.as(CompositionTypeSyntax.self) {
-            compositions[node.name.text, default: []] += Self.lastComponents(of: composition)
+            compositions[node.name.unquotedName, default: []] += Self.lastComponents(of: composition)
         } else if let components = Self.components(of: value) {
-            aliases[node.name.text, default: []].append(
+            aliases[node.name.unquotedName, default: []].append(
                 .init(scope: Self.memberScope(of: Syntax(node)), target: components, site: Syntax(value))
             )
         }
@@ -128,7 +128,7 @@ final class TypeShapeCollector: SyntaxVisitor {
         for binding in variable.bindings {
             // Computed: not storage. Observers (`willSet`/`didSet`) are still storage.
             if let accessors = binding.accessorBlock, !Self.isObserversOnly(accessors) { continue }
-            let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+            let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.unquotedName
                 ?? binding.pattern.trimmedDescription
             let annotation = binding.typeAnnotation?.type
             if let annotation {

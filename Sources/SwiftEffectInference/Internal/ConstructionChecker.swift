@@ -30,7 +30,7 @@ final class ConstructionChecker: SourceAccurateSyntaxVisitor {
               node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id != node.id,
               let components = Self.typeComponents(of: base)
         else { return .visitChildren }
-        let labels = node.declName.argumentNames.map { $0.arguments.map(\.name.text) }
+        let labels = node.declName.argumentNames.map { $0.arguments.map(\.name.unquotedName) }
         refutation = facts.declarations(named: components, from: Syntax(node))
             .lazy.compactMap { self.facts.referenceRefutation($0, labels: labels) }
             .first
@@ -124,21 +124,22 @@ final class ConstructionChecker: SourceAccurateSyntaxVisitor {
     }
 
     private static func calleeName(of callee: ExprSyntax) -> String? {
-        if let member = callee.as(MemberAccessExprSyntax.self) { return member.declName.baseName.text }
-        if let reference = callee.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
+        if let member = callee.as(MemberAccessExprSyntax.self) { return member.declName.baseName.unquotedName }
+        if let reference = callee.as(DeclReferenceExprSyntax.self) { return reference.baseName.unquotedName }
         return nil
     }
 
-    /// Whether `name` is spelled like a type: an uppercase letter after any leading underscores.
+    /// Whether `name` is spelled like a type: an uppercase letter after any leading underscores, or
+    /// after the backtick a raw identifier keeps.
     static func isTypeName(_ name: String) -> Bool {
-        name.drop { $0 == "_" }.first?.isUppercase == true
+        name.drop { $0 == "_" || $0 == "`" }.first?.isUppercase == true
     }
 
     /// `A`, `A.B`, `A<G>.B` as an expression → their names, or `nil` for anything that is not a
     /// type spelling.
     static func typeComponents(of expression: ExprSyntax) -> [String]? {
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
-            let name = reference.baseName.text
+            let name = reference.baseName.unquotedName
             if name == "Self" { return ["Self"] }
             return isTypeName(name) ? [name] : nil
         }
@@ -147,7 +148,7 @@ final class ConstructionChecker: SourceAccurateSyntaxVisitor {
         }
         if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base,
            let prefix = typeComponents(of: base) {
-            let name = member.declName.baseName.text
+            let name = member.declName.baseName.unquotedName
             return isTypeName(name) ? prefix + [name] : nil
         }
         return nil

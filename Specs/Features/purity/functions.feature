@@ -502,3 +502,21 @@ Feature: Purity of a function
         | memberPrint         | refuted | references the side-effect marker `print`     |
         | label               | pure    |                                               |
         | commented           | pure    |                                               |
+
+    Scenario: A name in backticks is the same name, so a marker or trap written in them still counts
+      Given the Swift file:
+        """swift
+        func printsInBackticks() { `print`("x") }
+        func clockInBackticks() -> Date { `Date`() }
+        func nowInBackticks(_ date: Date) -> Bool { date < .`now` }
+        func trapInBackticks() -> Int { `fatalError`("no") }
+        func labelInBackticks() -> String { "`print`" }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function          | verdict | reason                                      |
+        | printsInBackticks | refuted | references the side-effect marker `print`   |
+        | clockInBackticks  | refuted | references the nondeterminism marker `Date` |
+        | nowInBackticks    | refuted | references the nondeterminism marker `.now` |
+        | trapInBackticks   | refuted | can trap: `fatalError`                      |
+        | labelInBackticks  | pure    |                                             |

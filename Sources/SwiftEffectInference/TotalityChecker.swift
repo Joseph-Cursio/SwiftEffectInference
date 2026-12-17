@@ -44,7 +44,7 @@ final class TotalityChecker: SourceAccurateSyntaxVisitor {
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let callee = node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+        if let callee = node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName,
            Self.trapFunctions.contains(callee) {
             record(.trap(callee))
         }

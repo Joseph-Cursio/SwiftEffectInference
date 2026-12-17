@@ -23,10 +23,10 @@ final class FileReadChecker: SourceAccurateSyntaxVisitor {
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         guard let callee = node.calledExpression.as(DeclReferenceExprSyntax.self),
-              Self.fileReadingTypes.contains(callee.baseName.text),
-              node.arguments.contains(where: { $0.label?.text == "contentsOf" })
+              Self.fileReadingTypes.contains(callee.baseName.unquotedName),
+              node.arguments.contains(where: { $0.label?.unquotedName == "contentsOf" })
         else { return .visitChildren }
-        if fileRead == nil { fileRead = "\(callee.baseName.text)(contentsOf:)" }
+        if fileRead == nil { fileRead = "\(callee.baseName.unquotedName)(contentsOf:)" }
         return .visitChildren
     }
 }

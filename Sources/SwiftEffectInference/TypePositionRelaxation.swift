@@ -29,12 +29,12 @@ enum TypePositionRelaxation {
 
     /// Whether `token`, inside `root`, only names one of the `relaxableMarkers` as a type.
     static func onlyNamesType(_ token: TokenSyntax, within root: Syntax) -> Bool {
-        guard relaxableMarkers.contains(token.text), let parent = token.parent else { return false }
+        guard relaxableMarkers.contains(token.unquotedName), let parent = token.parent else { return false }
         if let type = parent.as(IdentifierTypeSyntax.self), type.name.id == token.id {
             return admitsType(at: Syntax(type), within: root)
         }
         if let member = parent.as(MemberTypeSyntax.self), member.name.id == token.id,
-           member.baseType.as(IdentifierTypeSyntax.self)?.name.text == "Foundation" {
+           member.baseType.as(IdentifierTypeSyntax.self)?.name.unquotedName == "Foundation" {
             return admitsType(at: Syntax(member), within: root)
         }
         if let reference = parent.as(DeclReferenceExprSyntax.self), reference.baseName.id == token.id,
