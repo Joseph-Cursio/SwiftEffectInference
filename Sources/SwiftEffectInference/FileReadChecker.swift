@@ -40,7 +40,7 @@ final class FileReadChecker: SourceAccurateSyntaxVisitor {
     ]
 
     /// The modules one of those types may be written behind.
-    private static let modules: Set<String> = ["Foundation", "Swift", "AppKit", "UIKit"]
+    private static let modules: Set<String> = ["Foundation", "FoundationEssentials", "Swift", "AppKit", "UIKit"]
 
     /// What types a stored property an implicit `.init` is assigned to; empty without a table.
     private let facts: ConstructionFacts
