@@ -1,0 +1,13 @@
+diff --git a/Sources/SwiftEffectInference/Internal/LocalNameScope.swift b/Sources/SwiftEffectInference/Internal/LocalNameScope.swift
+index 62e137c..6458a16 100644
+--- a/Sources/SwiftEffectInference/Internal/LocalNameScope.swift
++++ b/Sources/SwiftEffectInference/Internal/LocalNameScope.swift
+@@ -356,7 +356,7 @@ extension TokenSyntax {
+     /// `x`, while ``x.`init`()`` and ``x.`self`()`` call methods of those names.
+     var calleeName: String {
+         let name = unquotedName
+-        return ["init", "self", "Self"].contains(name) ? text : name
++        return name
+     }
+ 
+     /// `unquotedName` with each non-ASCII scalar spelled out (`\u{212A}`): `String` compares

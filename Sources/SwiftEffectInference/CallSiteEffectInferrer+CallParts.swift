@@ -24,10 +24,10 @@ extension CallSiteEffectInferrer {
     ///   call bases, tuple projections) → `nil`.
     static func callParts(of expr: ExprSyntax) -> (String, String?)? {
         if let ref = expr.as(DeclReferenceExprSyntax.self) {
-            return (ref.baseName.text, nil)
+            return (ref.baseName.calleeName, nil)
         }
         if let member = expr.as(MemberAccessExprSyntax.self) {
-            let callee = member.declName.baseName.text
+            let callee = member.declName.baseName.calleeName
             guard let base = member.base else {
                 return (callee, nil)
             }
@@ -40,10 +40,10 @@ extension CallSiteEffectInferrer {
                 return (typeName, nil)
             }
             if let baseRef = base.as(DeclReferenceExprSyntax.self) {
-                return (callee, baseRef.baseName.text)
+                return (callee, baseRef.baseName.calleeName)
             }
             if let innerMember = base.as(MemberAccessExprSyntax.self) {
-                return (callee, innerMember.declName.baseName.text)
+                return (callee, innerMember.declName.baseName.calleeName)
             }
             return (callee, nil)
         }

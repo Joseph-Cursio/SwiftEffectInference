@@ -118,6 +118,8 @@ Requires a clean working tree.
 | `inout-label-unspelled` | type-position-control | killed | `plainCallRelaxes` |
 | `backticks-kept-in-names` | purity-backticks | killed | `BacktickedNameTests` |
 | `raw-identifier-not-a-type` | purity-backticks | killed | `rawIdentifierType` |
+| `signature-keeps-backticks` | signature-backticks | killed | `declaredEffect` |
+| `escaped-init-is-the-initializer` | signature-backticks | killed | `distinctNames` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -126,7 +128,8 @@ third makes the purity inferrer admit `Date()` — the unearned-purity it exists
 refute (§26.3.1). All ten verified killed; the construction mutants below,
 forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
-#30's type positions, and the two for #38's backticks, likewise.
+#30's type positions, and the two for #38's backticks, and the two for a
+signature's, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -277,6 +280,14 @@ text keeps its backticks, so a marker written in them matched nothing and the bo
 was `.pure`. The first mutant puts that back for every pass at once, since they all
 read `TokenSyntax.unquotedName`. The second drops the one name that keeps its
 backticks, a raw identifier, from what can be a type. Both verified killed.
+
+## `signature-backticks`: a declaration and its call spell one name
+
+``func `repeat`()`` is called as `x.repeat()`, so a signature that keeps the
+backticks never matches its own call. The first mutant keeps them. The second
+drops them from the names that mean something else without them: `x.init()`
+constructs, and only ``x.`init`()`` calls a method named `init`. Both verified
+killed.
 
 ## Adding a mutant
 

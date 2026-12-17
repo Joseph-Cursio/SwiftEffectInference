@@ -10,10 +10,10 @@ public extension FunctionSignature {
             // `firstName` is the external label ("_" for suppressed) or the
             // single name when the declaration uses only one name. The internal
             // `secondName`, when present, is not part of the call-site signature.
-            let firstText = param.firstName.text
+            let firstText = param.firstName.unquotedName
             return firstText.isEmpty ? "_" : firstText
         }
-        return FunctionSignature(name: declaration.name.text, argumentLabels: labels)
+        return FunctionSignature(name: declaration.name.calleeName, argumentLabels: labels)
     }
 
     /// Computes the signature of a closure-typed stored property, treating it
@@ -65,8 +65,8 @@ public extension FunctionSignature {
         if let typeAnnotation = binding.typeAnnotation,
            let fnType = unwrapFunctionType(typeAnnotation.type) {
             let labels = fnType.parameters.map { element -> String in
-                let first = element.firstName?.text ?? ""
-                let second = element.secondName?.text ?? ""
+                let first = element.firstName?.unquotedName ?? ""
+                let second = element.secondName?.unquotedName ?? ""
                 // Path A: `_ internalName:` → re-expose the internal name.
                 if first == "_", !second.isEmpty {
                     return second
@@ -135,7 +135,7 @@ public extension FunctionSignature {
         guard let name = call.calledExpression.referenceBaseName else { return nil }
 
         var labels: [String] = call.arguments.map { arg in
-            arg.label?.text ?? "_"
+            arg.label?.unquotedName ?? "_"
         }
         // Trailing closures are passed without a label in the `arguments`
         // clause; they appear separately on `FunctionCallExprSyntax`. Treat the
@@ -146,7 +146,7 @@ public extension FunctionSignature {
             labels.append("_")
         }
         for additional in call.additionalTrailingClosures {
-            labels.append(additional.label.text)
+            labels.append(additional.label.unquotedName)
         }
 
         return FunctionSignature(name: name, argumentLabels: labels)
