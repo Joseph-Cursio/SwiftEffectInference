@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/CaptureMutationChecker.swift b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
+--- a/Sources/SwiftEffectInference/CaptureMutationChecker.swift
++++ b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
+@@ -166,7 +166,7 @@
+             return subscriptExpr.calledExpression
+ 
+         case .optionalChainingExpr(let chain):
+-            return chain.expression
++            return nil
+ 
+         case .forceUnwrapExpr(let unwrap):
+             return unwrap.expression

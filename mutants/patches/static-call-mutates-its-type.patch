@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/Internal/StdlibMutatingMethods.swift b/Sources/SwiftEffectInference/Internal/StdlibMutatingMethods.swift
+--- a/Sources/SwiftEffectInference/Internal/StdlibMutatingMethods.swift
++++ b/Sources/SwiftEffectInference/Internal/StdlibMutatingMethods.swift
+@@ -10,7 +10,7 @@
+     /// The expression `call` mutates, the `results` of `results.append(x)`, or `nil` when it is no call this knows.
+     static func receiver(of call: FunctionCallExprSyntax) -> ExprSyntax? {
+         guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+-              let receiver = member.base, !isType(receiver) else { return nil }
++              let receiver = member.base else { return nil }
+         let name = member.declName.baseName.unquotedName
+         if returningVoid.contains(name) {
+             // Nothing can be called on `Void`: `first.append(second).sink { … }` is Combine's `append`, which returns

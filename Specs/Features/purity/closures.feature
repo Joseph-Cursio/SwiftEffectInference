@@ -36,7 +36,79 @@ Feature: Purity of a closure
         | logged  | refuted | references the side-effect marker `print`   |
         | ids     | refuted | references the nondeterminism marker `UUID` |
         | names   | refuted | can trap: a force unwrap (`!`)              |
-        | running | refuted | assigns to the captured `total`             |
+        | running | refuted | writes to the captured `total`              |
+
+  Rule: A closure writes to a capture by assigning to it, passing it inout, or calling a known mutating method on it
+
+    Scenario: An assignment through an optional, or to a tuple
+      The reason names where the write lands. Unwrapping self gives back the captured object, not a copy of it.
+
+      Given the Swift file:
+        """swift
+        let optional = items.map { [weak self] item in self?.latest = item }
+        let unwrapped = items.map { [weak self] item in
+            guard let self else { return }
+            self.latest = item
+        }
+        let both = items.map { item in (first, second) = (item, item) }
+        """
+      When the purity of every closure is inferred
+      Then the verdicts are:
+        | closure   | verdict | reason                         |
+        | optional  | refuted | writes to the captured `self`  |
+        | unwrapped | refuted | writes to the captured `self`  |
+        | both      | refuted | writes to the captured `first` |
+
+    Scenario: A capture passed inout
+      Given the Swift file:
+        """swift
+        let swapped = items.map { _ in swap(&left, &right) }
+        """
+      When the purity of every closure is inferred
+      Then the verdicts are:
+        | closure | verdict | reason                        |
+        | swapped | refuted | writes to the captured `left` |
+
+    Scenario: A mutating method of the standard library
+      Given the Swift file:
+        """swift
+        let collected = items.map { results.append($0) }
+        let flipped = items.map { _ in flag.toggle() }
+        let unique = items.filter { seen.insert($0).inserted }
+        """
+      When the purity of every closure is inferred
+      Then the verdicts are:
+        | closure   | verdict | reason                           |
+        | collected | refuted | writes to the captured `results` |
+        | flipped   | refuted | writes to the captured `flag`    |
+        | unique    | refuted | writes to the captured `seen`    |
+
+    Scenario: Any other method could mutate, but isn't seen to
+      Only the method's declaration says whether it mutates, and calls aren't followed.
+
+      Given the Swift file:
+        """swift
+        let pushed = items.map { stack.push($0) }
+        """
+      When the purity of every closure is inferred
+      Then the verdicts are:
+        | closure | verdict |
+        | pushed  | pure    |
+
+    Scenario: Writing to the closure's own names isn't a write to a capture
+      Given the Swift file:
+        """swift
+        let sorted = groups.map { group in
+            var rows = group.rows
+            rows.append(group.total)
+            rows.sort()
+            return rows
+        }
+        """
+      When the purity of every closure is inferred
+      Then the verdicts are:
+        | closure | verdict |
+        | sorted  | pure    |
 
   Rule: A closure that throws is refuted, whether or not it says so
 
@@ -151,4 +223,4 @@ Feature: Purity of a closure
       Then the verdicts are:
         | closure | verdict | reason                                    |
         | logged  | refuted | references the side-effect marker `print` |
-        | summed  | refuted | assigns to the captured `total`           |
+        | summed  | refuted | writes to the captured `total`            |

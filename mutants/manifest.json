@@ -809,6 +809,46 @@
       "expected": "killed",
       "test": "nestedDeclaration",
       "label": "a nested closure's try is charged to the closure that only declares it"
+    },
+    {
+      "id": "mutating-call-not-a-write",
+      "patch": "patches/mutating-call-not-a-write.patch",
+      "shape": "captured-write",
+      "expected": "killed",
+      "test": "mutatingCall",
+      "label": "a mutating call writes nothing — { results.append($0) } is pure"
+    },
+    {
+      "id": "inout-argument-not-a-write",
+      "patch": "patches/inout-argument-not-a-write.patch",
+      "shape": "captured-write",
+      "expected": "killed",
+      "test": "inoutArgument",
+      "label": "passing a capture inout writes nothing — { swap(&a, &b) } is pure"
+    },
+    {
+      "id": "optional-chain-hides-the-root",
+      "patch": "patches/optional-chain-hides-the-root.patch",
+      "shape": "captured-write",
+      "expected": "killed",
+      "test": "wrappedTarget",
+      "label": "an assignment through an optional has no root — { self?.x = item } is pure"
+    },
+    {
+      "id": "unwrapped-self-is-a-local",
+      "patch": "patches/unwrapped-self-is-a-local.patch",
+      "shape": "captured-write",
+      "expected": "killed",
+      "test": "unwrappedCapture",
+      "label": "guard let self makes self a local — every write after it is pure"
+    },
+    {
+      "id": "static-call-mutates-its-type",
+      "patch": "patches/static-call-mutates-its-type.patch",
+      "shape": "captured-write",
+      "expected": "killed",
+      "test": "readingCall",
+      "label": "a static function mutates the type it is called on — Totals.merge(lhs, rhs) is a captured write"
     }
   ]
 }

@@ -116,8 +116,9 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
     /// this: a function has to write `async`, and is then `.declaredAsync`.
     case inferredAsync
 
-    /// A closure assigns to a name it captured rather than declared. Carries the
-    /// root name written through (`self` for `self.x = …`).
+    /// A closure writes to a name it captured rather than declared: it assigns to it,
+    /// passes it `inout`, or calls a standard-library mutating method on it. Carries
+    /// the root name written through (`self` for `self.x = …`).
     ///
     /// The one capture-related refutation: a capture that is merely *read*
     /// becomes a parameter when the closure is lifted, and is not an impurity.
@@ -221,7 +222,7 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
             return "suspends (`await`), so it is `async` without saying so"
 
         case .mutatesCapturedState(let name):
-            return "assigns to the captured `\(name)`"
+            return "writes to the captured `\(name)`"
 
         case .notAGetter(let specifier):
             return "declares `\(specifier)`, so it is not a derived value"

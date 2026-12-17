@@ -325,8 +325,13 @@ public struct PurityInferrer: Sendable {
         return trap(in: syntax).map { .partiality($0) }
     }
 
-    /// Whether the closure assigns to anything it did not itself declare — the one thing a capture
+    /// Whether the closure writes to anything it did not itself declare — the one thing a capture
     /// can do that no extraction can rescue.
+    ///
+    /// A write is an assignment to the capture or through it, passing it `inout`, or calling one of the
+    /// standard library's mutating methods on it, such as `append` or `toggle`. Syntax can't tell whether
+    /// any other method mutates, so `{ stack.push($0) }` is `false`, and so is a write through a local that
+    /// refers to a captured object.
     ///
     /// **Published separately from `isPure(_ closure:)` because a caller can want this clause
     /// alone.** `isPure` folds four refuters into one Bool — `async`/`throws`, impurity markers,

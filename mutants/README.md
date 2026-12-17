@@ -124,6 +124,11 @@ Requires a clean working tree.
 | `caught-error-still-throws` | closure-inferred-effect | killed | `handledError` |
 | `any-catch-takes-every-error` | closure-inferred-effect | killed | `uncaughtTry` |
 | `nested-closure-effect-counted` | closure-inferred-effect | killed | `nestedDeclaration` |
+| `mutating-call-not-a-write` | captured-write | killed | `mutatingCall` |
+| `inout-argument-not-a-write` | captured-write | killed | `inoutArgument` |
+| `optional-chain-hides-the-root` | captured-write | killed | `wrappedTarget` |
+| `unwrapped-self-is-a-local` | captured-write | killed | `unwrappedCapture` |
+| `static-call-mutates-its-type` | captured-write | killed | `readingCall` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -133,7 +138,8 @@ refute (§26.3.1). All ten verified killed; the construction mutants below,
 forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
 #30's type positions, and the two for #38's backticks, and the two for a
-signature's, and the four for #39's closures, likewise.
+signature's, the four for #39's closures, and the five for #40's captured
+writes, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -301,6 +307,15 @@ killed.
 for one kind of error as a `catch` for all, which hides a throw. The other two
 over-refute: a closure that handles every error, and one that only declares a
 throwing closure. All four verified killed.
+
+## `captured-write`: a write that isn't a plain assignment
+
+[#40](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/40): only an
+assignment to a name, a member or a subscript counted as writing to a capture, so
+`{ results.append($0) }` was `.pure`. Four holes each drop one other way to write:
+a mutating call, an `inout` argument, an assignment through `?`, and one after
+`guard let self`. The control drops the check that keeps `Totals.merge(lhs, rhs)`,
+a static function, from counting as a write to `Totals`. All five verified killed.
 
 ## Adding a mutant
 

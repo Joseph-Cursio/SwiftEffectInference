@@ -1,10 +1,10 @@
 diff --git a/Sources/SwiftEffectInference/CaptureMutationChecker.swift b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
 --- a/Sources/SwiftEffectInference/CaptureMutationChecker.swift
 +++ b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
-@@ -81,7 +81,7 @@
-     private func refuteIfCaptured(_ target: ExprSyntax) {
+@@ -123,7 +123,7 @@
+         }
          guard let root = rootName(of: target) else { return }
-         guard !locallyBound.contains(root), !Self.isShorthandParameter(root) else { return }
+         guard root == "self" || !locallyBound.contains(root), !Self.isShorthandParameter(root) else { return }
 -        if mutatedName == nil { mutatedName = root }
 +        if mutatedName == nil { mutatedName = target.trimmedDescription }
      }
