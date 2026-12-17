@@ -1,0 +1,13 @@
+diff --git a/Sources/SwiftEffectInference/InferredClosureEffectChecker.swift b/Sources/SwiftEffectInference/InferredClosureEffectChecker.swift
+--- a/Sources/SwiftEffectInference/InferredClosureEffectChecker.swift
++++ b/Sources/SwiftEffectInference/InferredClosureEffectChecker.swift
+@@ -106,8 +106,7 @@
+     // MARK: - Effects that belong to something else
+ 
+     override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+-        if let captures = node.signature?.capture { walk(captures) }
+-        return .skipChildren
++        .visitChildren
+     }
+ 
+     override func visit(_: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }

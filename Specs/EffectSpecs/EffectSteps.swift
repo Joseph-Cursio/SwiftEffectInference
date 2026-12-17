@@ -3,17 +3,27 @@ import SwiftEffectInference
 
 /// The steps the features in Specs/Features use, exactly those Specs/STEPS.md lists. A new phrase goes in both.
 enum EffectSteps {
-    /// The columns `Then the verdicts are:` can have, each a part of what `PurityInferrer` says about a function.
+    /// The columns `Then the verdicts are:` can have, each a part of what `PurityInferrer` says about a function or
+    /// closure.
     enum VerdictColumn: String, CaseIterable {
         case function
+        case closure
         case verdict
         case reason
         case wholeDomainReason = "whole-domain reason"
 
-        /// This part of `answer`. A function that wasn't refuted has an empty reason.
+        /// The columns that can describe `subject`, the one that names it first.
+        static func columns(for subject: EffectWorld.Subject) -> [Self] {
+            switch subject {
+            case .function: [.function, .verdict, .reason, .wholeDomainReason]
+            case .closure: [.closure, .verdict, .reason]
+            }
+        }
+
+        /// This part of `answer`. One that wasn't refuted has an empty reason.
         func value(in answer: EffectWorld.PurityAnswer) -> String {
             switch self {
-            case .function: answer.name
+            case .function, .closure: answer.name
             case .verdict: Self.words(for: answer.verdict)
             case .reason: answer.refutation?.description ?? ""
             case .wholeDomainReason: answer.wholeDomainRefutation?.description ?? ""
@@ -38,26 +48,36 @@ enum EffectSteps {
         try registry.define("the purity of every function is inferred") { world, _ in
             try world.inferPurity()
         }
+        try registry.define("the purity of every closure is inferred") { world, _ in
+            try world.inferClosurePurity()
+        }
         try registry.define("the verdicts are:") { world, context in
-            try checkVerdicts(of: world.requirePurity(), against: context.dataTable())
+            let purity = try world.requirePurity()
+            try checkVerdicts(of: purity.answers, for: purity.subject, against: context.dataTable())
         }
         return registry
     }
 
-    /// Each function's verdict and reasons, in the table's columns, one row for each function in the order of the file.
-    private static func checkVerdicts(of answers: [EffectWorld.PurityAnswer], against table: DataTable) throws {
+    /// Each function's or closure's verdict and reasons, in the table's columns, one row for each in the order of the
+    /// file.
+    private static func checkVerdicts(
+        of answers: [EffectWorld.PurityAnswer],
+        for subject: EffectWorld.Subject,
+        against table: DataTable
+    ) throws {
         let header = table.header ?? []
+        let allowed = VerdictColumn.columns(for: subject)
         var columns: [VerdictColumn] = []
         for name in header {
-            guard let column = VerdictColumn(rawValue: name) else {
-                let known = VerdictColumn.allCases.map(\.rawValue).joined(separator: ", ")
+            guard let column = VerdictColumn(rawValue: name), allowed.contains(column) else {
+                let known = allowed.map(\.rawValue).joined(separator: ", ")
                 throw StepFailure("The table has a column \"\(name)\". Its columns can be \(known).")
             }
             columns.append(column)
         }
         try expect(
-            columns.first == .function,
-            "The table's first column is \"function\", which names each row's function."
+            columns.first == allowed.first,
+            "The table's first column is \"\(subject.rawValue)\", which names each row's \(subject.rawValue)."
         )
         let actual = answers.map { answer in columns.map { $0.value(in: answer) } }
         try expectEqual(rows: actual, Array(table.rows.dropFirst()), what: "The verdicts", header: header)

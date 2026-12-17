@@ -120,6 +120,10 @@ Requires a clean working tree.
 | `raw-identifier-not-a-type` | purity-backticks | killed | `rawIdentifierType` |
 | `signature-keeps-backticks` | signature-backticks | killed | `declaredEffect` |
 | `escaped-init-is-the-initializer` | signature-backticks | killed | `distinctNames` |
+| `inferred-effects-unread` | closure-inferred-effect | killed | `uncaughtTry` |
+| `caught-error-still-throws` | closure-inferred-effect | killed | `handledError` |
+| `any-catch-takes-every-error` | closure-inferred-effect | killed | `uncaughtTry` |
+| `nested-closure-effect-counted` | closure-inferred-effect | killed | `nestedDeclaration` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -129,7 +133,7 @@ refute (§26.3.1). All ten verified killed; the construction mutants below,
 forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
 #30's type positions, and the two for #38's backticks, and the two for a
-signature's, likewise.
+signature's, and the four for #39's closures, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -288,6 +292,15 @@ backticks never matches its own call. The first mutant keeps them. The second
 drops them from the names that mean something else without them: `x.init()`
 constructs, and only ``x.`init`()`` calls a method named `init`. Both verified
 killed.
+
+## `closure-inferred-effect`: what a closure does without saying so
+
+[#39](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/39): Swift infers
+`throws` and `async` for a closure, so one judged on the effects it writes was
+`.pure` however it threw. The first mutant puts that back. The third takes a `catch`
+for one kind of error as a `catch` for all, which hides a throw. The other two
+over-refute: a closure that handles every error, and one that only declares a
+throwing closure. All four verified killed.
 
 ## Adding a mutant
 

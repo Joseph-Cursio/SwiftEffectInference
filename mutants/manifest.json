@@ -777,6 +777,38 @@
       "expected": "killed",
       "test": "distinctNames",
       "label": "a method named init in backticks loses them — every x.init() takes the method's annotated effect"
+    },
+    {
+      "id": "inferred-effects-unread",
+      "patch": "patches/inferred-effects-unread.patch",
+      "shape": "closure-inferred-effect",
+      "expected": "killed",
+      "test": "uncaughtTry",
+      "label": "a closure is judged on the effects it writes alone — items.map { try parse($0) } is pure"
+    },
+    {
+      "id": "caught-error-still-throws",
+      "patch": "patches/caught-error-still-throws.patch",
+      "shape": "closure-inferred-effect",
+      "expected": "killed",
+      "test": "handledError",
+      "label": "a do with a catch that takes every error still throws — a closure that handles all its errors is refuted"
+    },
+    {
+      "id": "any-catch-takes-every-error",
+      "patch": "patches/any-catch-takes-every-error.patch",
+      "shape": "closure-inferred-effect",
+      "expected": "killed",
+      "test": "uncaughtTry",
+      "label": "a catch for one kind of error takes them all — do { try parse(x) } catch is ParseError { … } is pure"
+    },
+    {
+      "id": "nested-closure-effect-counted",
+      "patch": "patches/nested-closure-effect-counted.patch",
+      "shape": "closure-inferred-effect",
+      "expected": "killed",
+      "test": "nestedDeclaration",
+      "label": "a nested closure's try is charged to the closure that only declares it"
     }
   ]
 }
