@@ -107,6 +107,36 @@ struct AccessorPurityTests {
         """) == false)
     }
 
+    /// Why the first computed property in `source` is refuted.
+    private func refutation(_ source: String) throws -> PurityRefutation? {
+        let accessor = try accessor(in: source)
+        let refutation = PurityInferrer().refutation(for: accessor)
+        #expect(PurityInferrer().isPure(accessor) == (refutation == nil), "\(source)")
+        return refutation
+    }
+
+    /// Nothing in these bodies refutes, so only the getter's own effects can (#41).
+    @Test("a getter that declares `throws` or `async` is not pure", arguments: [
+        ("get throws { throw ParseError.bad }", PurityRefutation.declaredThrows),
+        ("get throws { try load() }", .declaredThrows),
+        ("get throws { 1 }", .declaredThrows),
+        ("get throws(ParseError) { throw .bad }", .declaredThrows),
+        ("get async { 1 }", .declaredAsync),
+        ("get async { await fetch() }", .declaredAsync),
+        ("get async throws { 1 }", .declaredAsync),
+    ])
+    func declaredEffectRefutes(getter: String, expected: PurityRefutation) throws {
+        #expect(try refutation("var value: Int { \(getter) }") == expected, "\(getter)")
+    }
+
+    /// The function form's order: a missing body, then the declared effects, then the body.
+    @Test("a declared effect is reported after a missing body and before what the body does")
+    func declaredEffectOrder() throws {
+        #expect(try refutation("protocol P { var value: Int { get async throws } }") == .noBody)
+        #expect(try refutation("var value: Int { get async { print(1); return 1 } }") == .declaredAsync)
+        #expect(try refutation("var value: Int { get throws { print(1); return 1 } }") == .declaredThrows)
+    }
+
     /// A property with a setter is a two-way channel, not a value derived from `self`.
     @Test("a settable property is not a derived value")
     func settablePropertyIsRefuted() throws {

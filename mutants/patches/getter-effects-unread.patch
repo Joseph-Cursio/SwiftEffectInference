@@ -1,0 +1,14 @@
+diff --git a/Sources/SwiftEffectInference/PurityInferrer+Accessors.swift b/Sources/SwiftEffectInference/PurityInferrer+Accessors.swift
+--- a/Sources/SwiftEffectInference/PurityInferrer+Accessors.swift
++++ b/Sources/SwiftEffectInference/PurityInferrer+Accessors.swift
+@@ -46,10 +46,6 @@
+                 switch declaration.accessorSpecifier.tokenKind {
+                 case .keyword(.get):
+                     guard let body = declaration.body else { return .noBody }
+-                    if let effects = declaration.effectSpecifiers {
+-                        if effects.asyncSpecifier != nil { return .declaredAsync }
+-                        if effects.throwsClause != nil { return .declaredThrows }
+-                    }
+                     getterBody = Syntax(body.statements)
+ 
+                 default:
