@@ -137,6 +137,11 @@ Requires a clean working tree.
 | `source-matched-behind-any-base` | purity-qualified-source | killed | `sourceNamesakes` |
 | `written-init-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
 | `base-walked-to-its-bottom` | classifier-cost | killed | `memberChainClassifiesInLinearTime` |
+| `mutating-call-not-a-write` | captured-write | killed | `mutatingCall` |
+| `inout-argument-not-a-write` | captured-write | killed | `inoutArgument` |
+| `optional-chain-hides-the-root` | captured-write | killed | `wrappedTarget` |
+| `unwrapped-self-is-a-local` | captured-write | killed | `unwrappedCapture` |
+| `static-call-mutates-its-type` | captured-write | killed | `readingCall` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -148,7 +153,8 @@ the twenty-two for the unspelled reads, and the seven for
 #30's type positions, and the two for #38's backticks, and the two for a
 signature's, and the two for qualified file reads, and the five for those that
 name no type, and the four for #39's closures, and the two for #47's qualified
-traps, and the four for qualified sources, likewise.
+traps, and the four for qualified sources, and the five for #40's captured
+writes, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -353,6 +359,15 @@ base for the module, so `Other.Locale.current`, another type with the same name,
 refutes. A fourth, under `classifier-cost`, reads the base as a whole type path:
 no answer changes, but a member chain then costs the square of its length, so a clock
 kills it. All four verified killed.
+
+## `captured-write`: a write that isn't a plain assignment
+
+[#40](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/40): only an
+assignment to a name, a member or a subscript counted as writing to a capture, so
+`{ results.append($0) }` was `.pure`. Four holes each drop one other way to write:
+a mutating call, an `inout` argument, an assignment through `?`, and one after
+`guard let self`. The control drops the check that keeps `Totals.merge(lhs, rhs)`,
+a static function, from counting as a write to `Totals`. All five verified killed.
 
 ## Adding a mutant
 

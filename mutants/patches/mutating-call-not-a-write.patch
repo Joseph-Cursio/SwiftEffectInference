@@ -1,0 +1,11 @@
+diff --git a/Sources/SwiftEffectInference/CaptureMutationChecker.swift b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
+--- a/Sources/SwiftEffectInference/CaptureMutationChecker.swift
++++ b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
+@@ -110,7 +110,6 @@
+     }
+ 
+     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+-        if let receiver = StdlibMutatingMethods.receiver(of: node) { refuteIfCaptured(receiver) }
+         return .visitChildren
+     }
+ 

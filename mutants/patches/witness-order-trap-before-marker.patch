@@ -1,8 +1,7 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer.swift b/Sources/SwiftEffectInference/PurityInferrer.swift
-index 99c1fc0..5a18309 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer.swift
-@@ -307,8 +307,8 @@ public struct PurityInferrer: Sendable {
+@@ -321,8 +321,8 @@
      /// The order is the one every entry point relies on — markers, then totality —
      /// so the witness a consumer sees does not depend on which door it came in by.
      func bodyRefutation(_ syntax: Syntax) -> PurityRefutation? {
@@ -12,4 +11,4 @@ index 99c1fc0..5a18309 100644
 +        return refutingMarker(in: syntax, relaxingTypeNames: true)
      }
  
-     /// Whether the closure assigns to anything it did not itself declare — the one thing a capture
+     /// Whether the closure writes to anything it did not itself declare — the one thing a capture

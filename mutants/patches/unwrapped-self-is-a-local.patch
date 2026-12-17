@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/CaptureMutationChecker.swift b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
+--- a/Sources/SwiftEffectInference/CaptureMutationChecker.swift
++++ b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
+@@ -122,7 +122,7 @@
+             return
+         }
+         guard let root = rootName(of: target) else { return }
+-        guard root == "self" || !locallyBound.contains(root), !Self.isShorthandParameter(root) else { return }
++        guard !locallyBound.contains(root), !Self.isShorthandParameter(root) else { return }
+         if mutatedName == nil { mutatedName = root }
+     }
+ 

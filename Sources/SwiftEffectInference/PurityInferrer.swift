@@ -66,7 +66,7 @@ public enum PurityVerdict: Sendable, Equatable {
 /// - **State.** Reading or writing a global, a static or a property of `self` is
 ///   not refuted unless its name is a marker (`Calendar.current` is one), and
 ///   neither is writing an `inout` parameter. Only the closure form refutes a
-///   write, and only an assignment to a name it captured.
+///   write, and only to a name it captured: see `mutatesCapturedState(_:)`.
 /// - **Other traps.** The traps it knows are `x!`, `try!`, `as!` and calls to
 ///   `fatalError`, `preconditionFailure`, `precondition`, `assert` and
 ///   `assertionFailure`, bare or after `Swift.`. Division, a subscript, overflow,
@@ -347,8 +347,12 @@ public struct PurityInferrer: Sendable {
         return trap(in: syntax).map { .partiality($0) }
     }
 
-    /// Whether the closure assigns to anything it did not itself declare — the one thing a capture
+    /// Whether the closure writes to anything it did not itself declare — the one thing a capture
     /// can do that no extraction can rescue.
+    ///
+    /// A write is an assignment to the capture or through it, passing it `inout`, or calling one of the
+    /// standard library's mutating methods on it. Syntax can't tell whether any other method mutates, so
+    /// `{ stack.push($0) }` is `false`. So is a write through a local that refers to a captured object.
     ///
     /// **Published separately from `isPure(_ closure:)` because a caller can want this clause
     /// alone.** `isPure` folds four refuters into one Bool — `async`/`throws`, impurity markers,
@@ -358,13 +362,11 @@ public struct PurityInferrer: Sendable {
     /// The caller this exists for is the opposite question. `isPure` uses a captured write to
     /// *refute* a claim, so over-reporting one is free — the cost is a missed candidate. A caller
     /// asking "does this closure's effect escape into captured state?" is making a **positive**
-    /// claim, and pays for a wrong answer with a wrong assertion. Both need the same verdict; only
-    /// one of them can afford to approximate it, which is why the flat-scope caveat on
-    /// `BoundNameCollector` is worth reading before consuming this.
+    /// claim, and pays for a wrong answer with a wrong assertion. It can't afford to approximate, so
+    /// read the flat-scope caveat on `BoundNameCollector` before consuming this.
     ///
-    /// Returns `false` for a closure that only *reads* what it captured. That is the interesting
-    /// half of the definition and the reason this is not simply "does it touch a capture": a read
-    /// capture becomes a parameter under extraction, and a written one does not.
+    /// Returns `false` for a closure that only *reads* what it captured: under extraction a read
+    /// capture becomes a parameter, and a written one does not.
     public func mutatesCapturedState(_ closure: ClosureExprSyntax) -> Bool {
         mutatedCaptureName(closure) != nil
     }
