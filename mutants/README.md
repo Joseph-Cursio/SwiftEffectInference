@@ -124,6 +124,10 @@ Requires a clean working tree.
 | `caught-error-still-throws` | closure-inferred-effect | killed | `handledError` |
 | `any-catch-takes-every-error` | closure-inferred-effect | killed | `uncaughtTry` |
 | `nested-closure-effect-counted` | closure-inferred-effect | killed | `nestedDeclaration` |
+| `qualified-source-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
+| `source-matched-behind-any-base` | purity-qualified-source | killed | `sourceNamesakes` |
+| `written-init-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
+| `base-walked-to-its-bottom` | classifier-cost | killed | `memberChainClassifiesInLinearTime` |
 | `mutating-call-not-a-write` | captured-write | killed | `mutatingCall` |
 | `inout-argument-not-a-write` | captured-write | killed | `inoutArgument` |
 | `optional-chain-hides-the-root` | captured-write | killed | `wrappedTarget` |
@@ -138,8 +142,8 @@ refute (§26.3.1). All ten verified killed; the construction mutants below,
 forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
 #30's type positions, and the two for #38's backticks, and the two for a
-signature's, the four for #39's closures, and the five for #40's captured
-writes, likewise.
+signature's, the four for #39's closures, the four for qualified sources, and
+the five for #40's captured writes, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -307,6 +311,17 @@ killed.
 for one kind of error as a `catch` for all, which hides a throw. The other two
 over-refute: a closure that handles every error, and one that only declares a
 throwing closure. All four verified killed.
+
+## `purity-qualified-source`: a source with its module or `.init` written out
+
+`Swift.ContinuousClock()` and `ContinuousClock.init()` are member accesses, so the
+classifier matched neither and the function was `.pure`; `Foundation.Calendar.current`
+and `Foundation.NSUUID()` got past the oracle's own checks the same way. All of them
+now ask `LibraryName`. Two mutants each drop one of the spellings. The third takes any
+base for the module, so `Other.Locale.current`, another type with the same name,
+refutes. A fourth, under `classifier-cost`, reads the base as a whole type path:
+no answer changes, but a member chain then costs the square of its length, so a clock
+kills it. All four verified killed.
 
 ## `captured-write`: a write that isn't a plain assignment
 

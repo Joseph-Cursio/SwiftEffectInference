@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/Internal/LibraryName.swift b/Sources/SwiftEffectInference/Internal/LibraryName.swift
+--- a/Sources/SwiftEffectInference/Internal/LibraryName.swift
++++ b/Sources/SwiftEffectInference/Internal/LibraryName.swift
+@@ -46,7 +46,7 @@
+         guard let member = type.as(MemberAccessExprSyntax.self),
+               let module = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName else { return nil }
+         let name = member.declName.baseName.unquotedName
+-        return modules[name]?.contains(module) == true ? name : nil
++        return !module.isEmpty && modules[name] != nil ? name : nil
+     }
+ 
+     /// The name of the function `callee` calls or the type it constructs: `named(by:)`, with or
