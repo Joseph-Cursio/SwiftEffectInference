@@ -142,6 +142,7 @@ Requires a clean working tree.
 | `optional-chain-hides-the-root` | captured-write | killed | `wrappedTarget` |
 | `unwrapped-self-is-a-local` | captured-write | killed | `unwrappedCapture` |
 | `static-call-mutates-its-type` | captured-write | killed | `readingCall` |
+| `getter-effects-unread` | getter-effect | killed | `declaredEffectRefutes` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -154,7 +155,7 @@ the twenty-two for the unspelled reads, and the seven for
 signature's, and the two for qualified file reads, and the five for those that
 name no type, and the four for #39's closures, and the two for #47's qualified
 traps, and the four for qualified sources, and the five for #40's captured
-writes, likewise.
+writes, and the one for #41's getters, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -368,6 +369,12 @@ assignment to a name, a member or a subscript counted as writing to a capture, s
 a mutating call, an `inout` argument, an assignment through `?`, and one after
 `guard let self`. The control drops the check that keeps `Totals.merge(lhs, rhs)`,
 a static function, from counting as a write to `Totals`. All five verified killed.
+
+## `getter-effect`: a getter that says it throws or suspends
+
+[#41](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/41): the accessor
+form never read a getter's `throws` or `async`, so `get async { await fetch() }` was
+`.pure`. The mutant puts that back. Verified killed.
 
 ## Adding a mutant
 

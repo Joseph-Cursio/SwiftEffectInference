@@ -953,6 +953,14 @@
       "expected": "killed",
       "test": "readingCall",
       "label": "a static function mutates the type it is called on — Totals.merge(lhs, rhs) is a captured write"
+    },
+    {
+      "id": "getter-effects-unread",
+      "patch": "patches/getter-effects-unread.patch",
+      "shape": "getter-effect",
+      "expected": "killed",
+      "test": "declaredEffectRefutes",
+      "label": "a getter's throws and async are never read — { get throws { try load() } } is pure"
     }
   ]
 }

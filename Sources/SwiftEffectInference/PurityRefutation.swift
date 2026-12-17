@@ -48,10 +48,10 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
 
     /// The signature declares `throws`, asked as a **whole-domain** question.
     ///
-    /// Only `wholeDomainRefutation(for:)` and the closure form produce this.
-    /// `refutation(for:)` does not: there, a `throws` function that raises only
-    /// its own errors is `.pureButPartial`, which is not a refutation at all —
-    /// see `PurityVerdict`. A closure that throws without writing it is
+    /// Only `wholeDomainRefutation(for:)` and the closure and getter forms produce this.
+    /// The function form of `refutation(for:)` does not: there, a `throws` function
+    /// that raises only its own errors is `.pureButPartial`, which is not a
+    /// refutation at all — see `PurityVerdict`. A closure that throws without writing it is
     /// `.propagatedTry` or `.uncaughtThrow`.
     case declaredThrows
 
