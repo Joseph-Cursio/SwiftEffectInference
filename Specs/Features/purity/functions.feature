@@ -517,6 +517,60 @@ Feature: Purity of a function
         | trapInBackticks   | refuted | can trap: `fatalError`                      |
         | labelInBackticks  | pure    |                                             |
 
+    Scenario: A file read is the same read with its module or .init written out
+      The label alone isn't a read: append(contentsOf:) has it too. The type in front decides, so a type of another
+      module or a nested one that only shares the name doesn't count.
+
+      Given the Swift file:
+        """swift
+        func bare(_ url: URL) -> Data? { try? Data(contentsOf: url) }
+        func foundation(_ url: URL) -> Data? { try? Foundation.Data(contentsOf: url) }
+        func swift(_ url: URL) -> String? { try? Swift.String(contentsOf: url) }
+        func initializer(_ url: URL) -> String? { try? String.init(contentsOf: url) }
+        func otherType(_ blob: Blob) -> Other.Data { Other.Data(contentsOf: blob) }
+        func append(_ a: [Int], _ b: [Int]) -> [Int] { var all = a; all.append(contentsOf: b); return all }
+        func insert(_ a: [Int], _ b: [Int]) -> [Int] { var all = a; all.insert(contentsOf: b, at: 0); return all }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function    | verdict | reason                              |
+        | bare        | refuted | reads a file: `Data(contentsOf:)`   |
+        | foundation  | refuted | reads a file: `Data(contentsOf:)`   |
+        | swift       | refuted | reads a file: `String(contentsOf:)` |
+        | initializer | refuted | reads a file: `String(contentsOf:)` |
+        | otherType   | pure    |                                     |
+        | append      | pure    |                                     |
+        | insert      | pure    |                                     |
+
+    Scenario: A file read counts when it names no type or is passed as a function
+      An implicit .init is the type its context declares. Where the syntax declares none, as for a call's argument, it
+      isn't taken for a read, because another type may have the same label.
+
+      Given the Swift file:
+        """swift
+        func result(_ url: URL) -> Data? { try? .init(contentsOf: url) }
+        func binding(_ url: URL) -> Data? { let data: Data? = try? .init(contentsOf: url); return data }
+        func fallback(_ url: URL) -> Data { (try? .init(contentsOf: url)) ?? Data() }
+        func passed(_ urls: [URL]) -> [String]? { try? urls.map(String.init(contentsOf:)) }
+        func image(_ url: URL) -> NSImage? { NSImage(contentsOf: url) }
+        func otherResult(_ blob: Blob) -> Buffer { .init(contentsOf: blob) }
+        func otherPassed(_ blobs: [Blob]) -> [Buffer] { blobs.map(Buffer.init(contentsOf:)) }
+        func argument(_ url: URL) -> Int { count(try? .init(contentsOf: url)) }
+        func parser(_ url: URL) -> XMLParser? { XMLParser(contentsOf: url) }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function    | verdict | reason                               |
+        | result      | refuted | reads a file: `Data(contentsOf:)`    |
+        | binding     | refuted | reads a file: `Data(contentsOf:)`    |
+        | fallback    | refuted | reads a file: `Data(contentsOf:)`    |
+        | passed      | refuted | reads a file: `String(contentsOf:)`  |
+        | image       | refuted | reads a file: `NSImage(contentsOf:)` |
+        | otherResult | pure    |                                      |
+        | otherPassed | pure    |                                      |
+        | argument    | pure    |                                      |
+        | parser      | pure    |                                      |
+
     Scenario: A clock, an identity or a setting is the same read with its module or .init written out
       The reason leaves the module out. Behind any other base, the name is another type's or function's.
 

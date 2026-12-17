@@ -1,0 +1,13 @@
+diff --git a/Sources/SwiftEffectInference/FileReadChecker.swift b/Sources/SwiftEffectInference/FileReadChecker.swift
+--- a/Sources/SwiftEffectInference/FileReadChecker.swift
++++ b/Sources/SwiftEffectInference/FileReadChecker.swift
+@@ -79,8 +79,7 @@
+         guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil,
+               member.declName.baseName.tokenKind == .keyword(.`init`)
+         else { return Self.fileReadingType(constructedBy: call.calledExpression) }
+-        return ConstructionChecker(facts: facts).expectedTypes(of: Syntax(call))
+-            .lazy.compactMap(Self.fileReadingType(at:)).first
++        return nil
+     }
+ 
+     /// The file-reading type `callee` constructs, without its module: `Data` for `Data`,

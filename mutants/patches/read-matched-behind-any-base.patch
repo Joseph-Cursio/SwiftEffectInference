@@ -1,0 +1,11 @@
+diff --git a/Sources/SwiftEffectInference/FileReadChecker.swift b/Sources/SwiftEffectInference/FileReadChecker.swift
+--- a/Sources/SwiftEffectInference/FileReadChecker.swift
++++ b/Sources/SwiftEffectInference/FileReadChecker.swift
+@@ -99,7 +99,6 @@
+     /// The file-reading type `path` names, bare or behind its module.
+     private static func fileReadingType(at path: [String]) -> String? {
+         guard let name = path.last,
+-              path.count == 1 || (path.count == 2 && modules.contains(path[0])),
+               fileReadingTypes.contains(name)
+         else { return nil }
+         return name
