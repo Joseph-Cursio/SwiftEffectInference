@@ -520,3 +520,37 @@ Feature: Purity of a function
         | nowInBackticks    | refuted | references the nondeterminism marker `.now` |
         | trapInBackticks   | refuted | can trap: `fatalError`                      |
         | labelInBackticks  | pure    |                                             |
+
+    Scenario: A clock, an identity or a setting is the same read with its module or .init written out
+      The reason leaves the module out. Behind any other base, the name is another type's or function's.
+
+      Given the Swift file:
+        """swift
+        func bare() -> Job { Job(ContinuousClock()) }
+        func module() -> Job { Job(Swift.ContinuousClock()) }
+        func initializer() -> Job { Job(ContinuousClock.init()) }
+        func uptime() -> UInt64 { Dispatch.DispatchTime.now().uptimeNanoseconds }
+        func ticks() -> UInt64 { Darwin.mach_absolute_time() }
+        func language() -> String { Foundation.Locale.current.identifier }
+        func weekday() -> Int { Foundation.Calendar.current.firstWeekday }
+        func fresh() -> String { Foundation.NSUUID().uuidString }
+        func byDefault(locale: Foundation.Locale = .current) -> String { locale.identifier }
+        func otherType() -> String { Other.Locale.current.identifier }
+        func method(_ host: Host) -> UInt64 { host.mach_absolute_time() }
+        func handedIn(_ clock: ContinuousClock) -> ContinuousClock.Instant { clock.now }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function    | verdict | reason                                                                        |
+        | bare        | refuted | reads an ambient clock: `ContinuousClock()`                                   |
+        | module      | refuted | reads an ambient clock: `ContinuousClock()`                                   |
+        | initializer | refuted | reads an ambient clock: `ContinuousClock()`                                   |
+        | uptime      | refuted | reads a monotonic clock: `DispatchTime.now`                                   |
+        | ticks       | refuted | reads a monotonic clock: `mach_absolute_time()`                               |
+        | language    | refuted | reads the ambient environment: `Locale.current`                               |
+        | weekday     | refuted | references the nondeterminism marker `Calendar.current`                       |
+        | fresh       | refuted | references the nondeterminism marker `NSUUID()`                               |
+        | byDefault   | refuted | the default value of `locale` reads the ambient environment: `Locale.current` |
+        | otherType   | pure    |                                                                               |
+        | method      | pure    |                                                                               |
+        | handedIn    | pure    |                                                                               |

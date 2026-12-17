@@ -1,13 +1,12 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-index d28105e..d29830c 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -350,7 +350,7 @@ extension PurityInferrer {
-               let member = reference.parent?.as(MemberAccessExprSyntax.self),
-               member.declName.id == reference.id,
-               let base = member.base?.as(DeclReferenceExprSyntax.self) else { return false }
--        return base.baseName.unquotedName == "NSDate"
-+        return false
+@@ -339,7 +339,7 @@
+ 
+     /// Whether `token` is the `now` of `NSDate.now`, which the classifier does not know.
+     static func isBridgedNow(_ token: TokenSyntax) -> Bool {
+-        libraryType(declaring: token) == "NSDate"
++        false
      }
  
-     /// Whether `token` is one of the `nowByDefaultMembers` given no instant: read as a property,
+     /// The library type `token` names a member of: `NSDate` for the `now` of `NSDate.now`.
