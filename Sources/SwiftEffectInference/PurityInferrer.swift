@@ -39,8 +39,12 @@ public enum PurityVerdict: Sendable, Equatable {
     case refuted
 }
 
-/// Infers whether a function is `Effect.pure` — referentially transparent:
-/// no side effects, deterministic, and total (a function of its inputs alone).
+/// Infers whether a function is `Effect.pure`, by looking in its own text for a
+/// reason it is not: I/O, nondeterminism, or a trap.
+///
+/// `.pure` is meant to say *no side effects, deterministic, and total*. What this
+/// type establishes is narrower: **nothing it looks for was found in the function
+/// itself**. The rest, listed below, is the caller's to rule out.
 ///
 /// This is the **canonical** purity oracle for the ecosystem. Purity is a
 /// *conjunctive* property — a function is `.pure` only when **none** of the
@@ -48,9 +52,25 @@ public enum PurityVerdict: Sendable, Equatable {
 /// analyzer can never establish it soundly; it can only *refute* it. This type
 /// owns the I/O / nondeterminism / totality refuters. Callers that also need to
 /// rule out a domain-specific effect surface (e.g. SwiftInferProperties' TCA
-/// `ReducerPurity`, which refutes on `Effect`/`Task`/`await` and hidden
-/// mutation) take the **meet** of their refutation with this one: claim `.pure`
-/// only when both agree.
+/// `ReducerPurity`, which refutes on `Effect`/`Task`/`await` and on writes to a
+/// type's static state) take the **meet** of their refutation with this one:
+/// claim `.pure` only when both agree.
+///
+/// ## What it does not look at
+///
+/// - **Calls.** A call to another function is not followed, even to one in the
+///   same file that prints. A caller with the whole package can consult the
+///   callee's own verdict; `BodyEffectInferrer` and `EffectSymbolTable` follow
+///   calls for the effect lattice. The one exception is constructing one of the
+///   package's types, which `ConstructionFacts` answers.
+/// - **State.** Reading or writing a global, a static or a property of `self` is
+///   not refuted unless its name is a marker (`Calendar.current` is one), and
+///   neither is writing an `inout` parameter. Only the closure form refutes a
+///   write, and only an assignment to a name it captured.
+/// - **Other traps.** The traps it knows are `x!`, `try!`, `as!` and calls to
+///   `fatalError`, `preconditionFailure`, `precondition`, `assert` and
+///   `assertionFailure`, bare or after `Swift.`. Division, a subscript, overflow,
+///   `exit`, `abort` and `dispatchPrecondition` stay pure.
 ///
 /// ## Soundness
 ///
@@ -59,9 +79,10 @@ public enum PurityVerdict: Sendable, Equatable {
 /// the true one. `.pure` is the lattice bottom and the most dangerous place to
 /// land wrongly (every downstream consumer *trusts* it: a generated property
 /// test runs a `.pure` function in-process and asserts a law over random
-/// inputs). So this inferrer is conservative by construction: any doubt refutes
-/// purity. A missed refuter would be unsound, so the marker sets err toward
-/// flagging.
+/// inputs). So within what it looks at, this inferrer is conservative by
+/// construction: any doubt whether a name is a marker refutes purity. A missed
+/// refuter would be unsound, so the marker sets err toward flagging. A `.pure`
+/// can still be wrong about what it does not look at.
 ///
 /// ## History
 ///
@@ -84,10 +105,11 @@ public struct PurityInferrer: Sendable {
         self.constructionFacts = constructionFacts
     }
 
-    /// Returns `.pure` when `function` is referentially transparent — its
-    /// signature is synchronous and non-throwing, neither its body nor any
-    /// **default argument** references a side-effect or nondeterminism marker,
-    /// and nothing in either can trap — and `nil` (purity refuted) otherwise.
+    /// Returns `.pure` when nothing refutes `function` — its signature is
+    /// synchronous and non-throwing, and neither its body nor any **default
+    /// argument** references a side-effect or nondeterminism marker or contains a
+    /// trap on the type's list — and `nil` (purity refuted) otherwise. The type's
+    /// doc says what is not looked at.
     ///
     /// The default arguments are part of the answer because they are part of the
     /// function: they run on exactly the calls that omit them. See
@@ -316,7 +338,7 @@ public struct PurityInferrer: Sendable {
         }
     }
 
-    /// The effect half of purity, over any body: no I/O, no nondeterminism, and nothing that traps.
+    /// The effect half of purity, over any body: no I/O, no nondeterminism, no known trap.
     ///
     /// The order is the one every entry point relies on — markers, then totality —
     /// so the witness a consumer sees does not depend on which door it came in by.
@@ -367,7 +389,7 @@ public struct PurityInferrer: Sendable {
         refutingMarker(in: syntax)
     }
 
-    /// The first trap in `syntax`, or `nil` when nothing in it can trap at runtime.
+    /// The first trap in `syntax`, or `nil` when it has none `TotalityChecker` knows.
     private func trap(in syntax: Syntax) -> PurityRefutation.Partiality? {
         let checker = TotalityChecker()
         checker.walk(syntax)

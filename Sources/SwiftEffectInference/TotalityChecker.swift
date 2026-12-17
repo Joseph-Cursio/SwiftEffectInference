@@ -1,9 +1,18 @@
 import SwiftSyntax
 
-/// Walks a function body looking for any runtime trap that breaks totality.
+/// Walks a function body looking for a trap it was told about: `x!`, `try!`, `as!`, or a call to one
+/// of `trapFunctions`, bare or written `Swift.fatalError(…)`.
+///
+/// **Not a proof that nothing traps.** These stay unseen, each for a reason (#47):
+///
+/// - **Division, subscripts and overflow.** Syntax alone can't tell a trapping `/` from a
+///   floating-point one, or an array's subscript from a dictionary's, so refuting on them would refute
+///   a large part of all pure code.
+/// - **`exit`, `_exit`, `abort` and `dispatchPrecondition`.** `exit` and `abort` are names a project
+///   may well give a function of its own, and a bare call doesn't say whose it is.
 final class TotalityChecker: SourceAccurateSyntaxVisitor {
 
-    /// The first trap seen, or `nil` when the body is total. Which trap it is, not
+    /// The first trap seen, or `nil` when there is none of them. Which trap it is, not
     /// merely that there is one: `x!` and `fatalError("unreachable")` call for
     /// different advice, and the second names its own callee.
     private(set) var trap: PurityRefutation.Partiality?
@@ -44,10 +53,19 @@ final class TotalityChecker: SourceAccurateSyntaxVisitor {
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let callee = node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName,
-           Self.trapFunctions.contains(callee) {
+        if let callee = Self.freeFunctionName(node.calledExpression), Self.trapFunctions.contains(callee) {
             record(.trap(callee))
         }
         return .visitChildren
+    }
+
+    /// The name of the function called, when it is written bare or as a member of the `Swift` module.
+    /// Any other base makes it a method that only shares the name: `log.precondition(…)`.
+    private static func freeFunctionName(_ callee: ExprSyntax) -> String? {
+        if let reference = callee.as(DeclReferenceExprSyntax.self) { return reference.baseName.unquotedName }
+        guard let member = callee.as(MemberAccessExprSyntax.self),
+              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName == "Swift"
+        else { return nil }
+        return member.declName.baseName.unquotedName
     }
 }

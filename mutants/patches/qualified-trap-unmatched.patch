@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/TotalityChecker.swift b/Sources/SwiftEffectInference/TotalityChecker.swift
+--- a/Sources/SwiftEffectInference/TotalityChecker.swift
++++ b/Sources/SwiftEffectInference/TotalityChecker.swift
+@@ -63,7 +63,7 @@
+     /// Any other base makes it a method that only shares the name: `log.precondition(…)`.
+     private static func freeFunctionName(_ callee: ExprSyntax) -> String? {
+         if let reference = callee.as(DeclReferenceExprSyntax.self) { return reference.baseName.unquotedName }
+-        guard let member = callee.as(MemberAccessExprSyntax.self),
++        guard let member = callee.as(MemberAccessExprSyntax.self), member.base == nil,
+               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName == "Swift"
+         else { return nil }
+         return member.declName.baseName.unquotedName

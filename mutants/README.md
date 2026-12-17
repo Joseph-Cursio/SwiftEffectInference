@@ -131,6 +131,8 @@ Requires a clean working tree.
 | `caught-error-still-throws` | closure-inferred-effect | killed | `handledError` |
 | `any-catch-takes-every-error` | closure-inferred-effect | killed | `uncaughtTry` |
 | `nested-closure-effect-counted` | closure-inferred-effect | killed | `nestedDeclaration` |
+| `qualified-trap-unmatched` | purity-qualified-trap | killed | `qualifiedTrap` |
+| `trap-matched-on-any-base` | purity-qualified-trap | killed | `notAQualifiedTrap` |
 | `qualified-source-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
 | `source-matched-behind-any-base` | purity-qualified-source | killed | `sourceNamesakes` |
 | `written-init-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
@@ -145,8 +147,8 @@ forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
 #30's type positions, and the two for #38's backticks, and the two for a
 signature's, and the two for qualified file reads, and the five for those that
-name no type, and the four for #39's closures, and the four for qualified
-sources, likewise.
+name no type, and the four for #39's closures, and the two for #47's qualified
+traps, and the four for qualified sources, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -332,6 +334,14 @@ five verified killed.
 for one kind of error as a `catch` for all, which hides a throw. The other two
 over-refute: a closure that handles every error, and one that only declares a
 throwing closure. All four verified killed.
+
+## `purity-qualified-trap`: a trap called through its module
+
+[#47](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/47):
+`Swift.fatalError("no")` is a member access, so it matched no trap and the function
+was `.pure`. The first mutant puts that back. The second takes any base for the
+module, so a method that only shares the name, `log.precondition(…)`, refutes.
+Both verified killed.
 
 ## `purity-qualified-source`: a source with its module or `.init` written out
 
