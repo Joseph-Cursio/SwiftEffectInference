@@ -2,7 +2,7 @@ diff --git a/Sources/SwiftEffectInference/PurityInferrer.swift b/Sources/SwiftEf
 index 5c81c46..b912a6f 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer.swift
-@@ -557,7 +557,7 @@ public struct PurityInferrer: Sendable {
+@@ -378,7 +378,7 @@ public struct PurityInferrer: Sendable {
      /// classifier, file reads and nested constructions, never totality. A trap in an initializer
      /// is a trap in a callee, and no other callee's traps are followed either.
      func constructionRefutation(_ syntax: Syntax) -> PurityRefutation? {
@@ -10,4 +10,4 @@ index 5c81c46..b912a6f 100644
 +        bodyRefutation(syntax)
      }
  
-     /// The first trap in `syntax`, or `nil` when nothing in it can trap at runtime.
+     /// The first trap in `syntax`, or `nil` when it has none `TotalityChecker` knows.

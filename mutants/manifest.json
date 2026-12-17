@@ -777,6 +777,22 @@
       "expected": "killed",
       "test": "distinctNames",
       "label": "a method named init in backticks loses them — every x.init() takes the method's annotated effect"
+    },
+    {
+      "id": "qualified-trap-unmatched",
+      "patch": "patches/qualified-trap-unmatched.patch",
+      "shape": "purity-qualified-trap",
+      "expected": "killed",
+      "test": "qualifiedTrap",
+      "label": "a trap called through its module, Swift.fatalError, is not a trap — the function is pure"
+    },
+    {
+      "id": "trap-matched-on-any-base",
+      "patch": "patches/trap-matched-on-any-base.patch",
+      "shape": "purity-qualified-trap",
+      "expected": "killed",
+      "test": "notAQualifiedTrap",
+      "label": "a method that shares a trap's name is the trap — log.precondition(…) refutes a pure function"
     }
   ]
 }

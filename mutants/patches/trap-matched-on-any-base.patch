@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/TotalityChecker.swift b/Sources/SwiftEffectInference/TotalityChecker.swift
+--- a/Sources/SwiftEffectInference/TotalityChecker.swift
++++ b/Sources/SwiftEffectInference/TotalityChecker.swift
+@@ -64,7 +64,7 @@
+     private static func freeFunctionName(_ callee: ExprSyntax) -> String? {
+         if let reference = callee.as(DeclReferenceExprSyntax.self) { return reference.baseName.unquotedName }
+         guard let member = callee.as(MemberAccessExprSyntax.self),
+-              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName == "Swift"
++              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName != nil
+         else { return nil }
+         return member.declName.baseName.unquotedName
+     }

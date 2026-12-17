@@ -123,7 +123,8 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
         case superclass(String)
     }
 
-    /// Which trap breaks totality.
+    /// Which trap breaks totality. These are the only traps looked for: division,
+    /// a subscript, overflow, `exit` and `abort` are not seen.
     public enum Partiality: Sendable, Equatable, CustomStringConvertible {
 
         /// `x!`
@@ -135,8 +136,9 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
         /// `x as! T`
         case forcedCast
 
-        /// `fatalError` / `precondition` / `assert` and family. Carries the
-        /// callee as written.
+        /// A call to `fatalError`, `preconditionFailure`, `precondition`,
+        /// `assert` or `assertionFailure`. Carries that name, without the
+        /// `Swift.` or the backticks it may be written with.
         case trap(String)
 
         public var description: String {
