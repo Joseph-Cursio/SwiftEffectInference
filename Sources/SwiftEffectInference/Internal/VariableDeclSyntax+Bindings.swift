@@ -22,9 +22,9 @@ package extension VariableDeclSyntax {
 package extension PatternBindingSyntax {
     /// The simple bound identifier of this binding (`let x = …` → `"x"`),
     /// or `nil` when the binding's pattern is not a plain identifier
-    /// (tuple, wildcard, etc.). Shared by every walker that matches a
-    /// binding against a target name.
+    /// (tuple, wildcard, etc.). Backticks are dropped: `TokenSyntax.calleeName`.
+    /// Shared by every walker that matches a binding against a target name.
     var boundName: String? {
-        pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+        pattern.as(IdentifierPatternSyntax.self)?.identifier.calleeName
     }
 }

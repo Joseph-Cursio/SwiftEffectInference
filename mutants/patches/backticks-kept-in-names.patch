@@ -1,5 +1,5 @@
 diff --git a/Sources/SwiftEffectInference/Internal/LocalNameScope.swift b/Sources/SwiftEffectInference/Internal/LocalNameScope.swift
-index ce48ae7..f41bf51 100644
+index 62e137c..b8d83be 100644
 --- a/Sources/SwiftEffectInference/Internal/LocalNameScope.swift
 +++ b/Sources/SwiftEffectInference/Internal/LocalNameScope.swift
 @@ -348,7 +348,7 @@ extension TokenSyntax {
@@ -10,4 +10,4 @@ index ce48ae7..f41bf51 100644
 +        return isPlain ? text : "`" + name + "`"
      }
  
-     /// `unquotedName` with each non-ASCII scalar spelled out (`\u{212A}`): `String` compares
+     /// `unquotedName` for a callee or a declaration one can be matched with: a name that means

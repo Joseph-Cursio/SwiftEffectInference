@@ -174,6 +174,7 @@ public struct DeclarationShape: Sendable, Hashable {
 /// - `func create(key: String, value: some Codable, expires: Duration?)` → `create(key:value:expires:)`
 /// - `func create(key: String, value: some Codable)` → `create(key:value:)` (distinct from above)
 /// - `func send(to email: String)` → `send(to:)`  — external label wins over internal name
+/// - ``func `repeat`()`` → `repeat()` — backticks are not part of the name, so `x.repeat()` matches
 public struct FunctionSignature: Sendable, Hashable {
     public let name: String
     public let argumentLabels: [String]

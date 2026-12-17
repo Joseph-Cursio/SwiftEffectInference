@@ -761,6 +761,22 @@
       "expected": "killed",
       "test": "rawIdentifierType",
       "label": "a type named by a raw identifier, `Big Rec` in backticks, is not read as a type — constructing it refutes nothing"
+    },
+    {
+      "id": "signature-keeps-backticks",
+      "patch": "patches/signature-keeps-backticks.patch",
+      "shape": "signature-backticks",
+      "expected": "killed",
+      "test": "declaredEffect",
+      "label": "a signature's name keeps the backticks it was declared with — x.repeat() never finds the annotation on func `repeat`()"
+    },
+    {
+      "id": "escaped-init-is-the-initializer",
+      "patch": "patches/escaped-init-is-the-initializer.patch",
+      "shape": "signature-backticks",
+      "expected": "killed",
+      "test": "distinctNames",
+      "label": "a method named init in backticks loses them — every x.init() takes the method's annotated effect"
     }
   ]
 }

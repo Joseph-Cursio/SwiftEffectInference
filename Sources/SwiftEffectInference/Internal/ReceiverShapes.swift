@@ -88,7 +88,7 @@ public enum ReceiverShapes {
         if let member = expr.as(MemberAccessExprSyntax.self),
            let baseRef = member.base?.as(DeclReferenceExprSyntax.self),
            baseRef.baseName.text == "self" {
-            let propertyName = member.declName.baseName.text
+            let propertyName = member.declName.baseName.calleeName
             if let typeSyntax = storedPropertyType(named: propertyName, around: Syntax(expr)) {
                 return classifyTypeSyntax(typeSyntax, localTypes: localTypes)
             }
@@ -97,7 +97,7 @@ public enum ReceiverShapes {
 
         // Layer 4: bare identifier — walk for param / local / self-property.
         if let ref = expr.as(DeclReferenceExprSyntax.self) {
-            let name = ref.baseName.text
+            let name = ref.baseName.calleeName
             if let result = resolveIdentifier(name, from: Syntax(expr), localTypes: localTypes) {
                 return result
             }
@@ -130,7 +130,7 @@ public enum ReceiverShapes {
     /// signal available to tell a constructor call (`Queue()`) from a
     /// free-function call (`doThing()`) without type resolution.
     private static func uppercaseTypeName(of ref: DeclReferenceExprSyntax) -> String? {
-        let name = ref.baseName.text
+        let name = ref.baseName.calleeName
         return name.first?.isUppercase == true ? name : nil
     }
 
@@ -199,7 +199,7 @@ public enum ReceiverShapes {
         in parameters: FunctionParameterListSyntax
     ) -> FunctionParameterSyntax? {
         for param in parameters {
-            let localName = param.secondName?.text ?? param.firstName.text
+            let localName = param.secondName?.calleeName ?? param.firstName.calleeName
             if localName == name { return param }
         }
         return nil
@@ -320,7 +320,7 @@ public enum ReceiverShapes {
             return classifyTypeName("Optional", localTypes: localTypes)
         }
         if let ident = type.as(IdentifierTypeSyntax.self) {
-            return classifyTypeName(ident.name.text, localTypes: localTypes)
+            return classifyTypeName(ident.name.calleeName, localTypes: localTypes)
         }
         // MemberTypeSyntax, TupleTypeSyntax, SomeOrAnyTypeSyntax, etc.
         return .unresolved
@@ -330,7 +330,8 @@ public enum ReceiverShapes {
         _ name: String,
         localTypes: Set<String>
     ) -> ResolvedReceiverType {
-        if localTypes.contains(name) {
+        // The caller may have recorded the type as it was declared, backticks and all.
+        if localTypes.contains(name) || localTypes.contains("`\(name)`") {
             return .named(name)
         }
         if stdlibCollectionNames.contains(name) {

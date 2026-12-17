@@ -351,6 +351,14 @@ extension TokenSyntax {
         return isPlain ? name : "`" + name + "`"
     }
 
+    /// `unquotedName` for a callee or a declaration one can be matched with: a name that means
+    /// something else without its backticks keeps them. `x.init()` constructs and `x.self()` calls
+    /// `x`, while ``x.`init`()`` and ``x.`self`()`` call methods of those names.
+    var calleeName: String {
+        let name = unquotedName
+        return ["init", "self", "Self"].contains(name) ? text : name
+    }
+
     /// `unquotedName` with each non-ASCII scalar spelled out (`\u{212A}`): `String` compares
     /// canonically, so a Kelvin sign would otherwise equal an ASCII `K` here, and the compiler
     /// compares scalars.

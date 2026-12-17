@@ -6,12 +6,12 @@ public extension DeclarationShape {
     static func from(declaration: FunctionDeclSyntax) -> DeclarationShape {
         let parameters = declaration.signature.parameterClause.parameters.map { param in
             Parameter(
-                label: param.firstName.text.isEmpty ? "_" : param.firstName.text,
+                label: param.firstName.unquotedName.isEmpty ? "_" : param.firstName.unquotedName,
                 hasDefault: param.defaultValue != nil,
                 isVariadic: param.ellipsis != nil
             )
         }
-        return DeclarationShape(name: declaration.name.text, parameters: parameters)
+        return DeclarationShape(name: declaration.name.calleeName, parameters: parameters)
     }
 
     /// The shape of a closure-typed stored property, treated as a pseudo-method. Swift function
