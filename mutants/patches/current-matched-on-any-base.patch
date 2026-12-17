@@ -1,14 +1,13 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-index d28105e..e359f50 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -323,8 +323,7 @@ extension PurityInferrer {
-               let reference = token.parent?.as(DeclReferenceExprSyntax.self),
-               let member = reference.parent?.as(MemberAccessExprSyntax.self),
-               member.declName.id == reference.id,
--              let base = member.base?.as(DeclReferenceExprSyntax.self),
--              ambientCurrentTypes.contains(base.baseName.unquotedName) else { return nil }
-+              let base = member.base?.as(DeclReferenceExprSyntax.self) else { return nil }
-         return base.baseName.unquotedName
+@@ -319,8 +319,7 @@
+     /// The type whose `current` `token` names, when it is one of the `ambientCurrentTypes`:
+     /// `Calendar` for the `current` of `Calendar.current` and of `Foundation.Calendar.current`.
+     static func ambientCurrentType(of token: TokenSyntax) -> String? {
+-        guard token.unquotedName == "current", let type = libraryType(declaring: token),
+-              ambientCurrentTypes.contains(type) else { return nil }
++        guard token.unquotedName == "current", let type = libraryType(declaring: token) else { return nil }
+         return type
      }
  

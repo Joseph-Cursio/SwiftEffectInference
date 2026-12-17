@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/Internal/LibraryName.swift b/Sources/SwiftEffectInference/Internal/LibraryName.swift
+--- a/Sources/SwiftEffectInference/Internal/LibraryName.swift
++++ b/Sources/SwiftEffectInference/Internal/LibraryName.swift
+@@ -52,7 +52,7 @@
+     /// The name of the function `callee` calls or the type it constructs: `named(by:)`, with or
+     /// without the initializer written out, as in `ContinuousClock.init`.
+     static func called(by callee: ExprSyntax) -> String? {
+-        named(by: dropping(.`init`, from: callee))
++        named(by: callee)
+     }
+ 
+     /// `expression` without a last `.init` or `.self`. In backticks either is a member that has the

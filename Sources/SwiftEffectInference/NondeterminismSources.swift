@@ -55,11 +55,14 @@ public struct NondeterminismSource: Sendable, Equatable {
 
     public let kind: Kind
 
-    /// The source as written — `"Date()"`, `"Task.sleep"`, `".shuffled(…)"` —
-    /// for a consumer that names it in a diagnostic.
+    /// The source's name and shape — `"Date()"`, `"Task.sleep"`, `".shuffled(…)"` —
+    /// for a consumer that names it in a diagnostic. Without the module, the
+    /// `.init` or the backticks it may be written with, so one source has one
+    /// marker: `Foundation.Date.init()` is `"Date()"`.
     public let marker: String
 
-    /// Where the source starts, for a consumer that converts to line/column.
+    /// Where the source starts, for a consumer that converts to line/column. A
+    /// module written in front is part of it.
     public let position: AbsolutePosition
 
     public init(kind: Kind, marker: String, position: AbsolutePosition) {
@@ -94,6 +97,9 @@ public struct NondeterminismSource: Sendable, Equatable {
 ///   of unpredictability as an argument, so they are reproducible and are not
 ///   sources. Their un-injected siblings are.
 /// - `Date` in a type annotation is not an expression and is never a source.
+/// - A name is the same source behind its module, or with `.init` or `.self` written out:
+///   `Swift.ContinuousClock()`, `Date.init()`, `Foundation.Locale.current`. Behind any other base it
+///   is another type that shares the name, and is not. `LibraryName` says which modules count.
 ///
 /// The two coexist deliberately: `PurityInferrer` answers a whole-domain question
 /// where over-refutation is sound, and this answers a located one where it is not.
@@ -102,13 +108,13 @@ public enum NondeterminismSources {
     /// Clock types whose construction *is* the acquisition of a host clock. A
     /// clock that arrives as a parameter is constructed in the caller, which is
     /// the injection seam and is not visible here.
-    private static let ambientClockTypes: Set<String> = [
+    static let ambientClockTypes: Set<String> = [
         "ContinuousClock", "SuspendingClock"
     ]
 
 /// Monotonic clock functions with no injected form — no argument makes
     /// `mach_absolute_time()` reproducible — so the bare call is the source.
-    private static let monotonicClockFunctions: Set<String> = [
+    static let monotonicClockFunctions: Set<String> = [
         "mach_absolute_time", "mach_continuous_time", "clock_gettime", "gettimeofday"
     ]
 
@@ -125,7 +131,7 @@ public enum NondeterminismSources {
     }
 
     /// The legacy C RNG entry points.
-    private static let randomFunctions: Set<String> = [
+    static let randomFunctions: Set<String> = [
         "arc4random", "arc4random_uniform", "drand48"
     ]
 
@@ -135,7 +141,7 @@ public enum NondeterminismSources {
     ]
 
     /// Types whose `current` reads ambient process or user environment.
-    private static let ambientEnvironmentTypes: Set<String> = [
+    static let ambientEnvironmentTypes: Set<String> = [
         "Locale", "TimeZone"
     ]
 
@@ -151,10 +157,11 @@ public enum NondeterminismSources {
             NondeterminismSource(kind: kind, marker: marker, position: call.positionAfterSkippingLeadingTrivia)
         }
 
-        // `Date()`, `UUID()`, `ContinuousClock()`, `arc4random()` — a bare type
-        // or function name callee.
-        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
-            return source(ofCallee: reference.baseName.unquotedName, in: call, found: found)
+        // `Date()`, `UUID()`, `ContinuousClock()`, `arc4random()` — a type or
+        // function name callee, its module or `.init` written out or not.
+        if let name = LibraryName.called(by: call.calledExpression),
+           let source = source(ofCallee: name, in: call, found: found) {
+            return source
         }
 
         // `Task.sleep(…)`, `DispatchTime.now()`, `Int.random(in:)`,
@@ -162,8 +169,7 @@ public enum NondeterminismSources {
         guard let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
         let memberName = member.declName.baseName.unquotedName
 
-        if let base = member.base?.as(DeclReferenceExprSyntax.self) {
-            let typeName = base.baseName.unquotedName
+        if memberName == "sleep" || memberName == "now", let typeName = member.base.flatMap(LibraryName.named) {
             if typeName == "Task", memberName == "sleep", !sleepsOnSuppliedClock(call) {
                 return found(.timedSuspension, "Task.sleep")
             }
@@ -182,7 +188,7 @@ public enum NondeterminismSources {
         return nil
     }
 
-    /// Classifies a call whose callee is the bare type or function name `name`, or `nil`. `found`
+    /// Classifies a call whose callee is the type or function `name`, or `nil`. `found`
     /// is `source(of:)`'s, so the call is located only once it is known to be a source.
     private static func source(
         ofCallee name: String,
@@ -223,26 +229,26 @@ public enum NondeterminismSources {
     /// Classifies a member access **not** in call position — `Date.now`,
     /// `Locale.current` — or `nil`.
     ///
-    /// The base must be a bare type name this classifier knows. That is what
-    /// keeps `clock.now` on an injected parameter out of the results: `clock` is
-    /// not a type, and reading an injected clock is reproducible.
+    /// The base must be a type name this classifier knows, bare or behind its
+    /// module. That is what keeps `clock.now` on an injected parameter out of the
+    /// results: `clock` is not a type, and reading an injected clock is
+    /// reproducible.
     public static func source(of member: MemberAccessExprSyntax) -> NondeterminismSource? {
-        guard let base = member.base?.as(DeclReferenceExprSyntax.self) else { return nil }
-        let typeName = base.baseName.unquotedName
         let memberName = member.declName.baseName.unquotedName
-        let position = member.positionAfterSkippingLeadingTrivia
-
-        if memberName == "now", let kind = nowKind(ofType: typeName) {
-            return NondeterminismSource(kind: kind, marker: "\(typeName).now", position: position)
+        guard memberName == "now" || memberName == "current",
+              let typeName = member.base.flatMap(LibraryName.named) else { return nil }
+        let kind: NondeterminismSource.Kind? = if memberName == "now" {
+            nowKind(ofType: typeName)
+        } else {
+            ambientEnvironmentTypes.contains(typeName) ? .ambientEnvironment : nil
         }
-        if memberName == "current", ambientEnvironmentTypes.contains(typeName) {
-            return NondeterminismSource(
-                kind: .ambientEnvironment,
-                marker: "\(typeName).current",
-                position: position
+        return kind.map {
+            NondeterminismSource(
+                kind: $0,
+                marker: "\(typeName).\(memberName)",
+                position: member.positionAfterSkippingLeadingTrivia
             )
         }
-        return nil
     }
 
     /// `Task.sleep(for:tolerance:clock:)` sleeps on the clock it was handed.

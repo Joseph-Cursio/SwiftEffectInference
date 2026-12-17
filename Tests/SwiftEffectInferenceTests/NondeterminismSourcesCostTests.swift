@@ -31,13 +31,29 @@ struct NondeterminismSourcesCostTests {
         return collector.calls
     }
 
-    /// The best of several timings of classifying every call, so that a trial which shared the
+    /// Every member access in `_ = Node.current.current…`, none of which is a source: each is asked
+    /// whether its base names a library type.
+    static func memberChain(links: Int) -> [MemberAccessExprSyntax] {
+        final class Collector: SourceAccurateSyntaxVisitor {
+            var members: [MemberAccessExprSyntax] = []
+
+            override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+                members.append(node)
+                return .visitChildren
+            }
+        }
+        let collector = Collector()
+        collector.walk(Parser.parse(source: "_ = Node" + String(repeating: ".current", count: links)))
+        return collector.members
+    }
+
+    /// The best of several timings of classifying every node, so that a trial which shared the
     /// machine with another test does not decide the ratio.
-    static func cost(of calls: [FunctionCallExprSyntax]) -> Duration {
+    static func cost<Node>(of nodes: [Node], classify: (Node) -> NondeterminismSource?) -> Duration {
         let trials = (0..<5).map { _ in
             let start = ContinuousClock.now
             for _ in 0..<20 {
-                for call in calls { _ = NondeterminismSources.source(of: call) }
+                for node in nodes { _ = classify(node) }
             }
             return ContinuousClock.now - start
         }
@@ -54,12 +70,33 @@ struct NondeterminismSourcesCostTests {
         #expect(long.count == 400)
         #expect(long.allSatisfy { NondeterminismSources.source(of: $0) == nil })
 
-        let ratio = Self.cost(of: long) / Self.cost(of: short)
+        let ratio = Self.cost(of: long, classify: NondeterminismSources.source(of:))
+            / Self.cost(of: short, classify: NondeterminismSources.source(of:))
         #expect(
             ratio < 8,
             """
             classifying 4× the links cost \(ratio)× as much. At ~16 every call is being located \
             whether or not it is a source — see NondeterminismSources.source(of:).
+            """
+        )
+    }
+
+    /// A base is looked at, never walked: reading a type's whole path at every link costs the
+    /// chain's length each time.
+    @Test("a member chain four times as long costs about four times as much to classify")
+    func memberChainClassifiesInLinearTime() {
+        let short = Self.memberChain(links: 100)
+        let long = Self.memberChain(links: 400)
+        #expect(long.count == 400)
+        #expect(long.allSatisfy { NondeterminismSources.source(of: $0) == nil })
+
+        let ratio = Self.cost(of: long, classify: NondeterminismSources.source(of:))
+            / Self.cost(of: short, classify: NondeterminismSources.source(of:))
+        #expect(
+            ratio < 8,
+            """
+            classifying 4× the links cost \(ratio)× as much. At ~16 every base is being walked to \
+            its bottom — see LibraryName.named(by:).
             """
         )
     }

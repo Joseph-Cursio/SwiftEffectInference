@@ -126,6 +126,10 @@ Requires a clean working tree.
 | `nested-closure-effect-counted` | closure-inferred-effect | killed | `nestedDeclaration` |
 | `qualified-trap-unmatched` | purity-qualified-trap | killed | `qualifiedTrap` |
 | `trap-matched-on-any-base` | purity-qualified-trap | killed | `notAQualifiedTrap` |
+| `qualified-source-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
+| `source-matched-behind-any-base` | purity-qualified-source | killed | `sourceNamesakes` |
+| `written-init-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
+| `base-walked-to-its-bottom` | classifier-cost | killed | `memberChainClassifiesInLinearTime` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -136,7 +140,7 @@ forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
 #30's type positions, and the two for #38's backticks, and the two for a
 signature's, and the four for #39's closures, and the two for #47's qualified
-traps, likewise.
+traps, and the four for qualified sources, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -312,6 +316,17 @@ throwing closure. All four verified killed.
 was `.pure`. The first mutant puts that back. The second takes any base for the
 module, so a method that only shares the name, `log.precondition(…)`, refutes.
 Both verified killed.
+
+## `purity-qualified-source`: a source with its module or `.init` written out
+
+`Swift.ContinuousClock()` and `ContinuousClock.init()` are member accesses, so the
+classifier matched neither and the function was `.pure`; `Foundation.Calendar.current`
+and `Foundation.NSUUID()` got past the oracle's own checks the same way. All of them
+now ask `LibraryName`. Two mutants each drop one of the spellings. The third takes any
+base for the module, so `Other.Locale.current`, another type with the same name,
+refutes. A fourth, under `classifier-cost`, reads the base as a whole type path:
+no answer changes, but a member chain then costs the square of its length, so a clock
+kills it. All four verified killed.
 
 ## Adding a mutant
 
