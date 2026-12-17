@@ -116,6 +116,8 @@ Requires a clean working tree.
 | `platform-buffer-unblocked` | type-position-hole | killed | `platformBuffer` |
 | `protocol-container-clean` | type-position-hole | killed | `protocolExtensionOrIdentity` |
 | `inout-label-unspelled` | type-position-control | killed | `plainCallRelaxes` |
+| `backticks-kept-in-names` | purity-backticks | killed | `BacktickedNameTests` |
+| `raw-identifier-not-a-type` | purity-backticks | killed | `rawIdentifierType` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -124,7 +126,7 @@ third makes the purity inferrer admit `Date()` — the unearned-purity it exists
 refute (§26.3.1). All ten verified killed; the construction mutants below,
 forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
-#30's type positions, likewise.
+#30's type positions, and the two for #38's backticks, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -267,6 +269,14 @@ body that reads a clock or an address `.pure`: the gate itself, the refusal
 to judge a package that rebinds a literal or names a member with a number,
 the blocklist's platform-buffer names, and the rule that a protocol is never
 a clean container. All seven verified killed.
+
+## `purity-backticks`: one name, two spellings
+
+[#38](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/38): a token's
+text keeps its backticks, so a marker written in them matched nothing and the body
+was `.pure`. The first mutant puts that back for every pass at once, since they all
+read `TokenSyntax.unquotedName`. The second drops the one name that keeps its
+backticks, a raw identifier, from what can be a type. Both verified killed.
 
 ## Adding a mutant
 

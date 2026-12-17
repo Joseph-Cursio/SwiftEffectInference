@@ -1,11 +1,12 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
+index d28105e..90a19a6 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -251,7 +251,6 @@
+@@ -301,7 +301,6 @@ extension PurityInferrer {
      /// `\Date.timeIntervalSince1970` mentions `Date`. A member name is still matched,
      /// `rows.map { $0.random }` included, because a member can be a static method: `Int.random`.
      static func isMarkerPosition(_ token: TokenSyntax) -> Bool {
 -        guard case .identifier = token.tokenKind else { return false }
          if let reference = token.parent?.as(DeclReferenceExprSyntax.self),
             reference.parent?.is(KeyPathPropertyComponentSyntax.self) == true {
-             return propertyMarkers.contains(token.text)
+             return propertyMarkers.contains(token.unquotedName)

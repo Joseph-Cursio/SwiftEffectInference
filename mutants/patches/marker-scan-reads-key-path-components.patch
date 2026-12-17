@@ -1,13 +1,14 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
+index d28105e..57f5f71 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -252,10 +252,6 @@
+@@ -302,10 +302,6 @@ extension PurityInferrer {
      /// `rows.map { $0.random }` included, because a member can be a static method: `Int.random`.
      static func isMarkerPosition(_ token: TokenSyntax) -> Bool {
          guard case .identifier = token.tokenKind else { return false }
 -        if let reference = token.parent?.as(DeclReferenceExprSyntax.self),
 -           reference.parent?.is(KeyPathPropertyComponentSyntax.self) == true {
--            return propertyMarkers.contains(token.text)
+-            return propertyMarkers.contains(token.unquotedName)
 -        }
          return true
      }

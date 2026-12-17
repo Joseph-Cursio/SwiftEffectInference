@@ -1,13 +1,14 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
+index d28105e..e359f50 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -273,8 +273,7 @@
+@@ -323,8 +323,7 @@ extension PurityInferrer {
                let reference = token.parent?.as(DeclReferenceExprSyntax.self),
                let member = reference.parent?.as(MemberAccessExprSyntax.self),
                member.declName.id == reference.id,
 -              let base = member.base?.as(DeclReferenceExprSyntax.self),
--              ambientCurrentTypes.contains(base.baseName.text) else { return nil }
+-              ambientCurrentTypes.contains(base.baseName.unquotedName) else { return nil }
 +              let base = member.base?.as(DeclReferenceExprSyntax.self) else { return nil }
-         return base.baseName.text
+         return base.baseName.unquotedName
      }
  

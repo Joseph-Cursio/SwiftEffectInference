@@ -1,11 +1,12 @@
-diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
---- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-+++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -340,7 +340,6 @@
+diff --git a/Sources/SwiftEffectInference/PurityInferrer+AmbientFormatting.swift b/Sources/SwiftEffectInference/PurityInferrer+AmbientFormatting.swift
+index bfedad3..60cec3e 100644
+--- a/Sources/SwiftEffectInference/PurityInferrer+AmbientFormatting.swift
++++ b/Sources/SwiftEffectInference/PurityInferrer+AmbientFormatting.swift
+@@ -25,7 +25,6 @@ extension PurityInferrer {
                member.base != nil, member.declName.id == reference.id,
                let call = member.parent?.as(FunctionCallExprSyntax.self),
                call.calledExpression.id == member.id else { return false }
--        if call.arguments.contains(where: { $0.label?.text == "using" }) { return false }
+-        if call.arguments.contains(where: { $0.label?.unquotedName == "using" }) { return false }
          guard call.arguments.count == 1, let style = call.arguments.first, style.label == nil else { return true }
          return baseLessRoot(of: style.expression) != "iso8601"
      }

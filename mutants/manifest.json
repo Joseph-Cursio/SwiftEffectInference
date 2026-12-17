@@ -745,6 +745,22 @@
       "expected": "killed",
       "test": "plainCallRelaxes",
       "label": "an inout parameter's label is matched without its `&` — a package call that passes `&x` no longer matches its own declaration and over-refutes"
+    },
+    {
+      "id": "backticks-kept-in-names",
+      "patch": "patches/backticks-kept-in-names.patch",
+      "shape": "purity-backticks",
+      "expected": "killed",
+      "test": "BacktickedNameTests",
+      "label": "a name keeps the backticks it is written in — `print` in backticks matches no marker, and the body is pure"
+    },
+    {
+      "id": "raw-identifier-not-a-type",
+      "patch": "patches/raw-identifier-not-a-type.patch",
+      "shape": "purity-backticks",
+      "expected": "killed",
+      "test": "rawIdentifierType",
+      "label": "a type named by a raw identifier, `Big Rec` in backticks, is not read as a type — constructing it refutes nothing"
     }
   ]
 }
