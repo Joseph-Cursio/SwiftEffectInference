@@ -1,0 +1,16 @@
+diff --git a/Sources/SwiftEffectInference/Internal/LibraryName.swift b/Sources/SwiftEffectInference/Internal/LibraryName.swift
+--- a/Sources/SwiftEffectInference/Internal/LibraryName.swift
++++ b/Sources/SwiftEffectInference/Internal/LibraryName.swift
+@@ -43,10 +43,8 @@
+         let written = dropping(.`self`, from: expression)
+         let type = written.as(GenericSpecializationExprSyntax.self)?.expression ?? written
+         if let reference = type.as(DeclReferenceExprSyntax.self) { return reference.baseName.unquotedName }
+-        guard let member = type.as(MemberAccessExprSyntax.self),
+-              let module = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName else { return nil }
+-        let name = member.declName.baseName.unquotedName
+-        return modules[name]?.contains(module) == true ? name : nil
++        guard let path = ConstructionChecker.typeComponents(of: type), path.count == 2 else { return nil }
++        return modules[path[1]]?.contains(path[0]) == true ? path[1] : nil
+     }
+ 
+     /// The name of the function `callee` calls or the type it constructs: `named(by:)`, with or

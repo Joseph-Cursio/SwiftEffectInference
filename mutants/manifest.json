@@ -809,6 +809,38 @@
       "expected": "killed",
       "test": "nestedDeclaration",
       "label": "a nested closure's try is charged to the closure that only declares it"
+    },
+    {
+      "id": "qualified-source-unmatched",
+      "patch": "patches/qualified-source-unmatched.patch",
+      "shape": "purity-qualified-source",
+      "expected": "killed",
+      "test": "qualifiedTimeSources",
+      "label": "a source behind its module, Swift.ContinuousClock() or Foundation.Locale.current, is not a source — the function is pure"
+    },
+    {
+      "id": "source-matched-behind-any-base",
+      "patch": "patches/source-matched-behind-any-base.patch",
+      "shape": "purity-qualified-source",
+      "expected": "killed",
+      "test": "sourceNamesakes",
+      "label": "a type or function that shares a source's name is that source — Other.Locale.current refutes a pure function"
+    },
+    {
+      "id": "written-init-unmatched",
+      "patch": "patches/written-init-unmatched.patch",
+      "shape": "purity-qualified-source",
+      "expected": "killed",
+      "test": "qualifiedTimeSources",
+      "label": "an initializer written out is not a construction — ContinuousClock.init() is pure"
+    },
+    {
+      "id": "base-walked-to-its-bottom",
+      "patch": "patches/base-walked-to-its-bottom.patch",
+      "shape": "classifier-cost",
+      "expected": "killed",
+      "test": "memberChainClassifiesInLinearTime",
+      "label": "a base is read as a whole type path at every link of a member chain — classifying the chain costs the square of its length"
     }
   ]
 }

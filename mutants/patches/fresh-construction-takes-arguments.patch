@@ -1,10 +1,10 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -291,7 +291,7 @@
-         guard let call = callee.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == callee.id else {
-             return false
-         }
+@@ -334,7 +334,7 @@
+         while let member = callee.parent?.as(MemberAccessExprSyntax.self) { callee = Syntax(member) }
+         guard let call = callee.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == callee.id,
+               LibraryName.called(by: call.calledExpression) == token.unquotedName else { return false }
 -        return call.arguments.isEmpty && call.trailingClosure == nil
 +        return true
      }
