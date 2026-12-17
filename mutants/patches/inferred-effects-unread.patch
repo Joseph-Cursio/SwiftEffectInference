@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/PurityInferrer.swift b/Sources/SwiftEffectInference/PurityInferrer.swift
+--- a/Sources/SwiftEffectInference/PurityInferrer.swift
++++ b/Sources/SwiftEffectInference/PurityInferrer.swift
+@@ -254,7 +254,7 @@
+         if let refutation = bodyRefutation(statements) { return refutation }
+ 
+         if let name = mutatedCaptureName(closure) { return .mutatesCapturedState(name) }
+-        return inferredEffectRefutation(closure)
++        return nil
+     }
+ 
+     /// The `async` or `throws` Swift infers for a closure that writes neither.
