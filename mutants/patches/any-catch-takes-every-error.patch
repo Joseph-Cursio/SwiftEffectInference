@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/InferredClosureEffectChecker.swift b/Sources/SwiftEffectInference/InferredClosureEffectChecker.swift
+--- a/Sources/SwiftEffectInference/InferredClosureEffectChecker.swift
++++ b/Sources/SwiftEffectInference/InferredClosureEffectChecker.swift
+@@ -83,7 +83,7 @@
+     private static func isCaughtBody(_ block: CodeBlockSyntax) -> Bool {
+         guard let statement = block.parent?.as(DoStmtSyntax.self), statement.body.id == block.id else { return false }
+         return statement.catchClauses.contains { clause in
+-            clause.catchItems.isEmpty || clause.catchItems.contains(where: takesEveryError)
++            clause.catchItems.isEmpty || clause.catchItems.contains { _ in true }
+         }
+     }
+ 

@@ -127,6 +127,14 @@ Requires a clean working tree.
 | `read-passed-as-function-unmatched` | purity-implicit-read | killed | `readPassedAsFunction` |
 | `coalesced-operand-untyped` | purity-implicit-read | killed | `implicitRead` |
 | `first-operand-typed-past-any-operator` | purity-implicit-read | killed | `implicitInitOfAnotherType` |
+| `inferred-effects-unread` | closure-inferred-effect | killed | `uncaughtTry` |
+| `caught-error-still-throws` | closure-inferred-effect | killed | `handledError` |
+| `any-catch-takes-every-error` | closure-inferred-effect | killed | `uncaughtTry` |
+| `nested-closure-effect-counted` | closure-inferred-effect | killed | `nestedDeclaration` |
+| `qualified-source-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
+| `source-matched-behind-any-base` | purity-qualified-source | killed | `sourceNamesakes` |
+| `written-init-unmatched` | purity-qualified-source | killed | `qualifiedTimeSources` |
+| `base-walked-to-its-bottom` | classifier-cost | killed | `memberChainClassifiesInLinearTime` |
 
 The first two attack the join-semilattice the whole effect analysis rests on: a
 `lub` that returns the safer effect would launder a dangerous one into a safe grade,
@@ -137,7 +145,8 @@ forty-eight more, the classifier's one, the five construction-cost ones, and
 the twenty-two for the unspelled reads, and the seven for
 #30's type positions, and the two for #38's backticks, and the two for a
 signature's, and the two for qualified file reads, and the five for those that
-name no type, likewise.
+name no type, and the four for #39's closures, and the four for qualified
+sources, likewise.
 
 ## `purity-witness`: a shape about what the oracle *says*
 
@@ -314,6 +323,26 @@ package's own may have. The last two are about `(try? .init(contentsOf: u)) ?? D
 the usual way to swallow a failed read: one gives the left side of `??` no type, and the
 other gives a type to the first operand of any expression that has a `??` in it. All
 five verified killed.
+
+## `closure-inferred-effect`: what a closure does without saying so
+
+[#39](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/39): Swift infers
+`throws` and `async` for a closure, so one judged on the effects it writes was
+`.pure` however it threw. The first mutant puts that back. The third takes a `catch`
+for one kind of error as a `catch` for all, which hides a throw. The other two
+over-refute: a closure that handles every error, and one that only declares a
+throwing closure. All four verified killed.
+
+## `purity-qualified-source`: a source with its module or `.init` written out
+
+`Swift.ContinuousClock()` and `ContinuousClock.init()` are member accesses, so the
+classifier matched neither and the function was `.pure`; `Foundation.Calendar.current`
+and `Foundation.NSUUID()` got past the oracle's own checks the same way. All of them
+now ask `LibraryName`. Two mutants each drop one of the spellings. The third takes any
+base for the module, so `Other.Locale.current`, another type with the same name,
+refutes. A fourth, under `classifier-cost`, reads the base as a whole type path:
+no answer changes, but a member chain then costs the square of its length, so a clock
+kills it. All four verified killed.
 
 ## Adding a mutant
 

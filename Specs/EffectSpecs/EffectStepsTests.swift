@@ -212,7 +212,7 @@ struct EffectStepsTests {
         ),
     ]
 
-    @Test(arguments: failing)
+    @Test(arguments: failing + failingForClosures)
     func theStepFails(_ glue: Case) async throws {
         let result = try await Self.run(glue.steps)
         let failure = try #require(result.failure, "It passed: \(result.steps.map(\.step.text))")
@@ -224,14 +224,14 @@ struct EffectStepsTests {
         #expect(message.contains(glue.message), "\(message)")
     }
 
-    @Test(arguments: passing)
+    @Test(arguments: passing + passingForClosures)
     func theScenarioPasses(_ glue: Case) async throws {
         let result = try await Self.run(glue.steps)
         #expect(result.passed, "\(String(describing: result.failure))")
     }
 
     /// `Given the Swift file:` with `code`, indented as under `Scenario:`.
-    private static func given(_ code: String) -> String {
+    static func given(_ code: String) -> String {
         let lines = code.split(separator: "\n", omittingEmptySubsequences: false).map { "      " + $0 }
         return (["    Given the Swift file:", "      \"\"\""] + lines + ["      \"\"\"", ""]).joined(separator: "\n")
     }

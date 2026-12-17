@@ -833,6 +833,70 @@
       "expected": "killed",
       "test": "implicitInitOfAnotherType",
       "label": "the first operand takes the sequence's type past operators other than ?? — a comparison's operand is taken for the ternary's result"
+    },
+    {
+      "id": "inferred-effects-unread",
+      "patch": "patches/inferred-effects-unread.patch",
+      "shape": "closure-inferred-effect",
+      "expected": "killed",
+      "test": "uncaughtTry",
+      "label": "a closure is judged on the effects it writes alone — items.map { try parse($0) } is pure"
+    },
+    {
+      "id": "caught-error-still-throws",
+      "patch": "patches/caught-error-still-throws.patch",
+      "shape": "closure-inferred-effect",
+      "expected": "killed",
+      "test": "handledError",
+      "label": "a do with a catch that takes every error still throws — a closure that handles all its errors is refuted"
+    },
+    {
+      "id": "any-catch-takes-every-error",
+      "patch": "patches/any-catch-takes-every-error.patch",
+      "shape": "closure-inferred-effect",
+      "expected": "killed",
+      "test": "uncaughtTry",
+      "label": "a catch for one kind of error takes them all — do { try parse(x) } catch is ParseError { … } is pure"
+    },
+    {
+      "id": "nested-closure-effect-counted",
+      "patch": "patches/nested-closure-effect-counted.patch",
+      "shape": "closure-inferred-effect",
+      "expected": "killed",
+      "test": "nestedDeclaration",
+      "label": "a nested closure's try is charged to the closure that only declares it"
+    },
+    {
+      "id": "qualified-source-unmatched",
+      "patch": "patches/qualified-source-unmatched.patch",
+      "shape": "purity-qualified-source",
+      "expected": "killed",
+      "test": "qualifiedTimeSources",
+      "label": "a source behind its module, Swift.ContinuousClock() or Foundation.Locale.current, is not a source — the function is pure"
+    },
+    {
+      "id": "source-matched-behind-any-base",
+      "patch": "patches/source-matched-behind-any-base.patch",
+      "shape": "purity-qualified-source",
+      "expected": "killed",
+      "test": "sourceNamesakes",
+      "label": "a type or function that shares a source's name is that source — Other.Locale.current refutes a pure function"
+    },
+    {
+      "id": "written-init-unmatched",
+      "patch": "patches/written-init-unmatched.patch",
+      "shape": "purity-qualified-source",
+      "expected": "killed",
+      "test": "qualifiedTimeSources",
+      "label": "an initializer written out is not a construction — ContinuousClock.init() is pure"
+    },
+    {
+      "id": "base-walked-to-its-bottom",
+      "patch": "patches/base-walked-to-its-bottom.patch",
+      "shape": "classifier-cost",
+      "expected": "killed",
+      "test": "memberChainClassifiesInLinearTime",
+      "label": "a base is read as a whole type path at every link of a member chain — classifying the chain costs the square of its length"
     }
   ]
 }

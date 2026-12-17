@@ -51,7 +51,8 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
     /// Only `wholeDomainRefutation(for:)` and the closure form produce this.
     /// `refutation(for:)` does not: there, a `throws` function that raises only
     /// its own errors is `.pureButPartial`, which is not a refutation at all —
-    /// see `PurityVerdict`.
+    /// see `PurityVerdict`. A closure that throws without writing it is
+    /// `.propagatedTry` or `.uncaughtThrow`.
     case declaredThrows
 
     /// A side-effect marker — I/O, logging, persistence — appeared as a bare
@@ -101,7 +102,20 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
     ///
     /// See `throwsOnlyItsOwnErrors`: a function that raises only errors it
     /// constructs itself is `.pureButPartial` rather than refuted.
+    ///
+    /// A closure that doesn't write `throws` gets this for a `try` whose error it
+    /// doesn't handle, which is what makes Swift infer `throws` for it.
     case propagatedTry
+
+    /// A closure that doesn't write `throws` has a `throw` it doesn't catch, so
+    /// Swift infers `throws` for it. Only the closure form produces this: a function
+    /// has to write `throws`, and is then `.pureButPartial`.
+    case uncaughtThrow
+
+    /// A closure that doesn't write `async` suspends — an `await`, an `async let` or
+    /// a `for await` — so Swift infers `async` for it. Only the closure form produces
+    /// this: a function has to write `async`, and is then `.declaredAsync`.
+    case inferredAsync
 
     /// A closure assigns to a name it captured rather than declared. Carries the
     /// root name written through (`self` for `self.x = …`).
@@ -200,6 +214,12 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
 
         case .propagatedTry:
             return "propagates an error out of a callee (`try`)"
+
+        case .uncaughtThrow:
+            return "throws an error it doesn't catch, so it is not total over its domain"
+
+        case .inferredAsync:
+            return "suspends (`await`), so it is `async` without saying so"
 
         case .mutatesCapturedState(let name):
             return "assigns to the captured `\(name)`"

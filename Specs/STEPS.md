@@ -19,14 +19,16 @@ A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (any
 | Phrase | Means | Step definition |
 |---|---|---|
 | `When the purity of every function is inferred` | `PurityInferrer` judges each function the file declares, in the order of the file: functions in types, nested functions and protocol requirements included. | A `PurityInferrer()`, with no construction facts, asked `verdict(for:)`, `refutation(for:)` and `wholeDomainRefutation(for:)` about every `FunctionDeclSyntax` in the file. |
+| `When the purity of every closure is inferred` | `PurityInferrer` judges each closure in the file, nested ones included, in the order of the file. Each must be in the value of a constant, whose name the table uses. | A `PurityInferrer()`, with no construction facts, asked `isPure(_:)` and `refutation(for:)` about every `ClosureExprSyntax` in the file. |
 
 ### Then
 
-The tables list every function, in the order of the file. A table with fewer or more rows than there are functions fails.
+The tables list every function, or every closure, in the order of the file. A table with fewer or more rows than there are fails.
 
 | Phrase | Means | Step definition |
 |---|---|---|
 | `Then the verdicts are:` and a table whose first column is `function`, then any of `verdict`, `reason` and `whole-domain reason` | Each function by name, with what the oracle says about it. **verdict** is `pure`, `pure but partial` (it throws, so it has no answer for some inputs, but is deterministic where it has one) or `refuted`. **reason** is why it is refuted, as a diagnostic would say it; empty when it isn't. **whole-domain reason** is why it isn't pure over every input, the stricter question `isPure` and `inferredEffect(for:)` answer, which a `throws` function always fails; empty when it is pure. Any other column fails. | `verdict(for:)`, `refutation(for:)?.description` and `wholeDomainRefutation(for:)?.description`. |
+| The same phrase after closures, and a table whose first column is `closure`, then any of `verdict` and `reason` | Each closure by the name of the innermost constant it is in: `sorted` for `let sorted = items.sorted { … }`. A closure is only ever `pure` or `refuted`, and has no whole-domain reason. Any other column fails. | `isPure(_:)` and `refutation(for:)?.description`. |
 
 ### Tags
 

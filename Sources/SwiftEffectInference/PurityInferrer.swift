@@ -237,6 +237,12 @@ public struct PurityInferrer: Sendable {
     /// Unlike the function form, `throws` refutes outright — there is no
     /// `.pureButPartial` for a closure, because nothing downstream narrows a law's
     /// domain to an anonymous callee's success set.
+    ///
+    /// A closure rarely writes either effect, because Swift infers both, so one that
+    /// throws or suspends without saying so is refuted as well: an error it doesn't
+    /// handle is `.propagatedTry` or `.uncaughtThrow`, and an `await` is
+    /// `.inferredAsync`. They are asked last, as the function form asks about a
+    /// `try`, so a reason that names what the closure does comes first.
     public func refutation(for closure: ClosureExprSyntax) -> PurityRefutation? {
         // A closure declaring `async` or `throws` is out for the same reason a function is.
         if let effects = closure.signature?.effectSpecifiers {
@@ -247,7 +253,15 @@ public struct PurityInferrer: Sendable {
         let statements = Syntax(closure.statements)
         if let refutation = bodyRefutation(statements) { return refutation }
 
-        return mutatedCaptureName(closure).map { .mutatesCapturedState($0) }
+        if let name = mutatedCaptureName(closure) { return .mutatesCapturedState(name) }
+        return inferredEffectRefutation(closure)
+    }
+
+    /// The `async` or `throws` Swift infers for a closure that writes neither.
+    private func inferredEffectRefutation(_ closure: ClosureExprSyntax) -> PurityRefutation? {
+        let checker = InferredClosureEffectChecker()
+        checker.walk(closure.statements)
+        return checker.refutation
     }
 
     /// Whether a **computed property's getter** is referentially transparent.

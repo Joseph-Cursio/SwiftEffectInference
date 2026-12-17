@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/Internal/LibraryName.swift b/Sources/SwiftEffectInference/Internal/LibraryName.swift
+--- a/Sources/SwiftEffectInference/Internal/LibraryName.swift
++++ b/Sources/SwiftEffectInference/Internal/LibraryName.swift
+@@ -43,7 +43,7 @@
+         let written = dropping(.`self`, from: expression)
+         let type = written.as(GenericSpecializationExprSyntax.self)?.expression ?? written
+         if let reference = type.as(DeclReferenceExprSyntax.self) { return reference.baseName.unquotedName }
+-        guard let member = type.as(MemberAccessExprSyntax.self),
++        guard let member = type.as(MemberAccessExprSyntax.self), member.base == nil,
+               let module = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.unquotedName else { return nil }
+         let name = member.declName.baseName.unquotedName
+         return modules[name]?.contains(module) == true ? name : nil

@@ -166,7 +166,7 @@ extension PurityInferrer {
     /// nondeterminism rule reports the classifier's ambient kind, and that rule's scope is
     /// declared rather than inherited: a classifier entry would widen it as a side effect. This
     /// oracle over-refutes by design, so the reading can live here alone.
-    private static let ambientCurrentTypes: Set<String> = ["Calendar", "NSCalendar", "NSLocale"]
+    static let ambientCurrentTypes: Set<String> = ["Calendar", "NSCalendar", "NSLocale"]
 
     /// Types whose initializer without arguments makes a value the inputs do not determine, beside
     /// the `Date()` and `UUID()` the token and the classifier know. `DateInterval()` starts now, and
@@ -174,7 +174,7 @@ extension PurityInferrer {
     /// or the instant as an argument, and `NSDate(timeIntervalSinceNow:)` is caught by its label, so
     /// these are matched only as a construction without arguments: `NSUUID(uuidString:)`,
     /// `NSDate.self` and `x as NSDate` read nothing.
-    private static let freshConstructions: Set<String> = ["DateInterval", "NSDate", "NSUUID"]
+    static let freshConstructions: Set<String> = ["DateInterval", "NSDate", "NSUUID"]
 
     /// Members that ask about now when they are given no instant: a time zone's offset, its
     /// daylight-saving state and its next transition. Each has a form that takes the instant,
@@ -317,40 +317,37 @@ extension PurityInferrer {
     }
 
     /// The type whose `current` `token` names, when it is one of the `ambientCurrentTypes`:
-    /// `Calendar` for the `current` of `Calendar.current`.
+    /// `Calendar` for the `current` of `Calendar.current` and of `Foundation.Calendar.current`.
     static func ambientCurrentType(of token: TokenSyntax) -> String? {
-        guard token.unquotedName == "current",
-              let reference = token.parent?.as(DeclReferenceExprSyntax.self),
-              let member = reference.parent?.as(MemberAccessExprSyntax.self),
-              member.declName.id == reference.id,
-              let base = member.base?.as(DeclReferenceExprSyntax.self),
-              ambientCurrentTypes.contains(base.baseName.unquotedName) else { return nil }
-        return base.baseName.unquotedName
+        guard token.unquotedName == "current", let type = libraryType(declaring: token),
+              ambientCurrentTypes.contains(type) else { return nil }
+        return type
     }
 
     /// Whether `token` is one of the `freshConstructions` called without arguments, as
-    /// `DateInterval()` or `DateInterval.init()`.
+    /// `DateInterval()`, `DateInterval.init()` or `Foundation.DateInterval()`.
     static func isFreshConstruction(_ token: TokenSyntax) -> Bool {
         guard freshConstructions.contains(token.unquotedName),
               let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+        // Up through the module, `.self` and `.init`, to the call whose callee they spell.
         var callee = Syntax(reference)
-        if let member = reference.parent?.as(MemberAccessExprSyntax.self), member.base?.id == reference.id,
-           member.declName.baseName.tokenKind == .keyword(.`init`) {
-            callee = Syntax(member)
-        }
-        guard let call = callee.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == callee.id else {
-            return false
-        }
+        while let member = callee.parent?.as(MemberAccessExprSyntax.self) { callee = Syntax(member) }
+        guard let call = callee.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == callee.id,
+              LibraryName.called(by: call.calledExpression) == token.unquotedName else { return false }
         return call.arguments.isEmpty && call.trailingClosure == nil
     }
 
     /// Whether `token` is the `now` of `NSDate.now`, which the classifier does not know.
     static func isBridgedNow(_ token: TokenSyntax) -> Bool {
+        libraryType(declaring: token) == "NSDate"
+    }
+
+    /// The library type `token` names a member of: `NSDate` for the `now` of `NSDate.now`.
+    private static func libraryType(declaring token: TokenSyntax) -> String? {
         guard let reference = token.parent?.as(DeclReferenceExprSyntax.self),
               let member = reference.parent?.as(MemberAccessExprSyntax.self),
-              member.declName.id == reference.id,
-              let base = member.base?.as(DeclReferenceExprSyntax.self) else { return false }
-        return base.baseName.unquotedName == "NSDate"
+              member.declName.id == reference.id else { return nil }
+        return member.base.flatMap(LibraryName.named)
     }
 
     /// Whether `token` is one of the `nowByDefaultMembers` given no instant: read as a property,
