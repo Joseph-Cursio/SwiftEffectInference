@@ -103,8 +103,17 @@ final class EffectWorld {
         let reason: String?
     }
 
+    /// What `EffectSymbolTable` worked out about one function or closure from its body.
+    struct BodyAnswer {
+        let name: String
+        /// `upwardInference(for:)`, or nil when nothing was worked out.
+        let inference: BodyInference?
+    }
+
     /// The file `Given the Swift file:` wrote, parsed.
     private(set) var file: SourceFileSyntax?
+    /// The files `And another Swift file:` added, parsed.
+    private(set) var otherFiles: [SourceFileSyntax] = []
     /// What `When construction facts are built from the file` built, or nil when it hasn't run.
     private(set) var constructionFacts: ConstructionFacts?
     /// What the `When` step found, one answer for each function, closure or property, in the order of the
@@ -121,14 +130,20 @@ final class EffectWorld {
     /// What `When the effect of every call is inferred` found, one answer for each call, in the order of the file.
     private(set) var calls: [CallAnswer]?
 
+    /// What a `When` step about bodies found, one answer for each function and each closure a `let` or `var` holds, in
+    /// the order of the files.
+    private(set) var bodies: [BodyAnswer]?
+
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the library
     /// would judge the repaired code, not the code the scenario shows.
     func write(_ text: String) throws {
-        let parsed = Parser.parse(source: text)
-        guard !parsed.hasError else {
-            throw StepFailure("The Swift file doesn't parse, so the library would read a repaired version of it.")
-        }
-        file = parsed
+        file = try Self.parse(text)
+    }
+
+    /// `And another Swift file:`, which only the steps about bodies read.
+    func writeAnother(_ text: String) throws {
+        _ = try requireFile()
+        otherFiles.append(try Self.parse(text))
     }
 
     /// `When construction facts are built from the file`: the file stands for all of a package's sources.
@@ -230,6 +245,36 @@ final class EffectWorld {
         }
     }
 
+    /// `When the effect of every function is inferred from its body`, and the phrases that follow calls into other
+    /// functions: an `EffectSymbolTable` of the effects the files declare works out the others. A call to a function it
+    /// knows nothing about is guessed by `CallSiteEffectInferrer`, with the modules that call's file imports.
+    /// - Parameters:
+    ///   - following: Whether it goes through the files more than once.
+    ///   - maxHops: How many more times it goes through them at most, or nil for the library's own limit.
+    func inferBodies(following: Bool, maxHops: Int? = nil) throws {
+        let sources = [try requireFile()] + otherFiles
+        var table = EffectSymbolTable()
+        for source in sources { table.merge(source: source) }
+        let frameworks = enabledFrameworks
+        let guess = { (call: FunctionCallExprSyntax, source: SourceFileSyntax) in
+            CallSiteEffectInferrer.infer(
+                call: call, imports: ImportCollector.imports(in: source), enabledFrameworks: frameworks
+            )
+        }
+        if let maxHops {
+            table.applyBodyInference(
+                to: sources, multiHop: following, maxHops: maxHops, heuristicEffectForCall: guess
+            )
+        } else {
+            table.applyBodyInference(to: sources, multiHop: following, heuristicEffectForCall: guess)
+        }
+        bodies = sources.flatMap { source in
+            let finder = AnnotatedFinder(viewMode: .sourceAccurate)
+            finder.walk(source)
+            return finder.declarations.compactMap { Self.bodyAnswer(about: $0, from: table) }
+        }
+    }
+
     func requireFile() throws -> SourceFileSyntax {
         guard let file else {
             throw StepFailure("No Swift file yet: a scenario starts with \"Given the Swift file:\".")
@@ -258,11 +303,46 @@ final class EffectWorld {
         return calls
     }
 
+    func requireBodies() throws -> [BodyAnswer] {
+        guard let bodies else {
+            throw StepFailure("No bodies were looked at yet: a When step about them comes first.")
+        }
+        return bodies
+    }
+
     func requirePurity() throws -> (subject: Subject, answers: [PurityAnswer]) {
         guard let purity else {
             throw StepFailure("Nothing was inferred yet: a When step comes before this.")
         }
         return purity
+    }
+
+    /// The text as Swift, which it has to be without repairs.
+    private static func parse(_ text: String) throws -> SourceFileSyntax {
+        let parsed = Parser.parse(source: text)
+        guard !parsed.hasError else {
+            throw StepFailure("The Swift file doesn't parse, so the library would read a repaired version of it.")
+        }
+        return parsed
+    }
+
+    /// What `table` worked out about a function, or about a variable that holds a closure. Nil for any other variable.
+    private static func bodyAnswer(about declaration: DeclSyntax, from table: EffectSymbolTable) -> BodyAnswer? {
+        if let function = declaration.as(FunctionDeclSyntax.self) {
+            let signature = FunctionSignature.from(declaration: function)
+            return BodyAnswer(name: function.name.text, inference: table.upwardInference(for: signature))
+        }
+        guard let variable = declaration.as(VariableDeclSyntax.self),
+              let binding = variable.bindings.first,
+              binding.initializer?.value.is(ClosureExprSyntax.self) == true,
+              let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else {
+            return nil
+        }
+        let signature = FunctionSignature.from(declaration: variable)
+        return BodyAnswer(
+            name: pattern.identifier.text,
+            inference: signature.flatMap { table.upwardInference(for: $0) }
+        )
     }
 
     /// Every function `file` declares, in the order of the file.
