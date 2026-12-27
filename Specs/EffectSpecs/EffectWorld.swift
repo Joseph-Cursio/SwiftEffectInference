@@ -70,6 +70,8 @@ final class EffectWorld {
     /// What a `When` step about bodies found, one answer for each function and each closure a `let` or `var` holds, in
     /// the order of the files.
     var bodies: [BodyAnswer]?
+    /// The table that `When the symbol table is built` or a step about bodies made.
+    var table: EffectSymbolTable?
 
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the library
     /// would judge the repaired code, not the code the scenario shows.
@@ -77,7 +79,7 @@ final class EffectWorld {
         file = try Self.parse(text)
     }
 
-    /// `And another Swift file:`, which only the steps about bodies read.
+    /// `And another Swift file:`, which only the steps about bodies and the symbol table read.
     func writeAnother(_ text: String) throws {
         _ = try requireFile()
         otherFiles.append(try Self.parse(text))

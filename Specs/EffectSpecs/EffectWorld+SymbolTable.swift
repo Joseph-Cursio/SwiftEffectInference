@@ -2,13 +2,32 @@ import Gherkin
 import SwiftEffectInference
 import SwiftSyntax
 
-/// What a scenario asks an `EffectSymbolTable`: what functions' bodies show.
+/// What a scenario asks an `EffectSymbolTable`: about functions' bodies, the table itself, and calls.
 extension EffectWorld {
     /// What `EffectSymbolTable` worked out about one function or closure from its body.
     struct BodyAnswer {
         let name: String
         /// `upwardInference(for:)`, or nil when nothing was worked out.
         let inference: BodyInference?
+    }
+
+    /// What an `EffectSymbolTable` answers about one signature.
+    struct SymbolAnswer {
+        /// The function's name and labels: `pay(amount:)`.
+        let signature: String
+        /// `lookupWithProvenance(for:)`.
+        let effect: Effect
+        let provenance: EffectProvenance
+    }
+
+    /// What an `EffectSymbolTable` answers about one call.
+    struct LookupAnswer {
+        /// The whole call, as written.
+        let call: String
+        /// `effect(for:)`, or nil when no function that declares an effect fits.
+        let effect: Effect?
+        /// `declaration(matching:)`, or nil when none fits or several do.
+        let declaration: FunctionSignature?
     }
 
     /// `When the effect of every function is inferred from its body`, and the phrases that follow calls into other
@@ -33,6 +52,7 @@ extension EffectWorld {
         } else {
             inferred.applyBodyInference(to: sources, multiHop: following, heuristicEffectForCall: guess)
         }
+        table = inferred
         bodies = sources.flatMap { source in
             let finder = SyntaxFinder.Annotated(viewMode: .sourceAccurate)
             finder.walk(source)
@@ -40,9 +60,62 @@ extension EffectWorld {
         }
     }
 
+    /// `When the symbol table is built`: an `EffectSymbolTable` of the effects the files declare.
+    func buildSymbolTable() throws {
+        table = Self.table(of: try requireFiles())
+    }
+
+    /// Every signature the table has an effect for, in alphabetical order: those with a declared effect, and those of
+    /// the functions and closures in the files.
+    func symbols() throws -> [SymbolAnswer] {
+        let table = try requireTable()
+        let declarations = try requireFiles().flatMap { source in
+            let finder = SyntaxFinder.Annotated(viewMode: .sourceAccurate)
+            finder.walk(source)
+            return finder.declarations
+        }
+        let signatures = declarations.compactMap { declaration in
+            if let function = declaration.as(FunctionDeclSyntax.self) {
+                return FunctionSignature.from(declaration: function)
+            }
+            return declaration.as(VariableDeclSyntax.self).flatMap(FunctionSignature.from(declaration:))
+        }
+        return Set(signatures).union(table.entriesBySignature.keys)
+            .sorted { $0.description < $1.description }
+            .compactMap { signature in
+                table.lookupWithProvenance(for: signature).map { effect, provenance in
+                    SymbolAnswer(signature: signature.description, effect: effect, provenance: provenance)
+                }
+            }
+    }
+
+    /// What the table answers about each call in the files, in the order of the files.
+    func lookups() throws -> [LookupAnswer] {
+        let table = try requireTable()
+        return try requireFiles().flatMap { source in
+            let finder = SyntaxFinder.Calls(viewMode: .sourceAccurate)
+            finder.walk(source)
+            return finder.calls.map { call in
+                let shape = CallSiteShape.from(call: call)
+                return LookupAnswer(
+                    call: call.trimmedDescription,
+                    effect: shape.flatMap { table.effect(for: $0) },
+                    declaration: shape.flatMap { table.declaration(matching: $0) }?.signature
+                )
+            }
+        }
+    }
+
     /// The first file and those added to it.
     private func requireFiles() throws -> [SourceFileSyntax] {
         [try requireFile()] + otherFiles
+    }
+
+    private func requireTable() throws -> EffectSymbolTable {
+        guard let table else {
+            throw StepFailure("No symbol table yet: \"the symbol table is built\" comes first.")
+        }
+        return table
     }
 
     func requireBodies() throws -> [BodyAnswer] {
