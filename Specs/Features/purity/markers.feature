@@ -341,8 +341,9 @@ Feature: What counts as a side effect or as nondeterminism
 
   Rule: A Date or UUID that only names a type doesn't count, in a body that uses nothing unknown
 
-    Only these two names are let through. The rest of the body must use only its own names and those the standard
-    library is known to keep still. With construction facts, the package's own names are known too.
+    Only these two names are let through, and only in a function outside any type. The rest of the body must use only
+    its own names and those the standard library is known to keep still. With construction facts, the package's own
+    types and names are known too.
 
     Scenario: An annotation, an empty collection, a cast and a nested function's signature
       Given the Swift file:
@@ -412,6 +413,22 @@ Feature: What counts as a side effect or as nondeterminism
         | text        | refuted | references the nondeterminism marker `Date` |
         | memberAlone | pure    |                                             |
         | textAlone   | pure    |                                             |
+
+    Scenario: Inside a type, it still counts
+      With no construction facts, the type around the function isn't known, and it could bring in names of its own.
+
+      Given the Swift file:
+        """swift
+        func outside() -> Int { let days: [Date: Int] = [:]; return days.count }
+        struct Log {
+            func inside() -> Int { let days: [Date: Int] = [:]; return days.count }
+        }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function | verdict | reason                                      |
+        | outside  | pure    |                                             |
+        | inside   | refuted | references the nondeterminism marker `Date` |
 
   Rule: Known gaps, where a function is judged pure and shouldn't be
 
