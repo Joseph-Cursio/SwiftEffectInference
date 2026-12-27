@@ -69,6 +69,7 @@ enum EffectSteps {
         try defineLatticeSteps(in: &registry)
         try defineAnnotationSteps(in: &registry)
         try defineCallSiteSteps(in: &registry)
+        try defineBodySteps(in: &registry)
         return registry
     }
 
