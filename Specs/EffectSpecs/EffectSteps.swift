@@ -67,6 +67,7 @@ enum EffectSteps {
             try checkRefutedTypes(in: world.requireConstructionFacts(), against: context.dataTable())
         }
         try defineLatticeSteps(in: &registry)
+        try defineAnnotationSteps(in: &registry)
         return registry
     }
 

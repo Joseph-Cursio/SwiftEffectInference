@@ -212,7 +212,10 @@ struct EffectStepsTests {
         ),
     ]
 
-    @Test(arguments: failing + failingForClosures + failingForProperties + failingForConstruction + failingForLattice)
+    @Test(arguments: [
+        failing, failingForClosures, failingForProperties, failingForConstruction, failingForLattice,
+        failingForAnnotations,
+    ].flatMap(\.self))
     func theStepFails(_ glue: Case) async throws {
         let result = try await Self.run(glue.steps)
         let failure = try #require(result.failure, "It passed: \(result.steps.map(\.step.text))")
@@ -224,7 +227,10 @@ struct EffectStepsTests {
         #expect(message.contains(glue.message), "\(message)")
     }
 
-    @Test(arguments: passing + passingForClosures + passingForProperties + passingForConstruction + passingForLattice)
+    @Test(arguments: [
+        passing, passingForClosures, passingForProperties, passingForConstruction, passingForLattice,
+        passingForAnnotations,
+    ].flatMap(\.self))
     func theScenarioPasses(_ glue: Case) async throws {
         let result = try await Self.run(glue.steps)
         #expect(result.passed, "\(String(describing: result.failure))")

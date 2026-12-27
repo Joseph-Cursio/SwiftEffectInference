@@ -38,7 +38,7 @@ extension EffectSteps {
     }
 
     /// An effect as a feature writes it: the name of its case, with the key's parameter if it has one.
-    private static func name(of effect: Effect) -> String {
+    static func name(of effect: Effect) -> String {
         switch effect {
         case .pure: "pure"
         case .observational: "observational"
@@ -50,7 +50,7 @@ extension EffectSteps {
     }
 
     /// The effects in a table's cell, with commas between them. An empty cell has none.
-    private static func effects(in cell: String) throws -> [Effect] {
+    static func effects(in cell: String) throws -> [Effect] {
         guard !cell.isEmpty else { return [] }
         return try cell.split(separator: ",", omittingEmptySubsequences: false).map { part in
             let text = part.drop { $0 == " " }

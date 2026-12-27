@@ -33,6 +33,22 @@ private final class AccessorFinder: SyntaxVisitor {
     }
 }
 
+/// Collects every declaration `EffectAnnotationParser` can be asked about, wherever it is: each function, and each
+/// `let` or `var`.
+private final class AnnotatedFinder: SyntaxVisitor {
+    private(set) var declarations: [DeclSyntax] = []
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        declarations.append(DeclSyntax(node))
+        return .visitChildren
+    }
+
+    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        declarations.append(DeclSyntax(node))
+        return .visitChildren
+    }
+}
+
 /// What one scenario has set up and found. Each scenario gets its own, and nothing in it is shared, so scenarios can
 /// run in parallel.
 final class EffectWorld {
@@ -56,6 +72,17 @@ final class EffectWorld {
         let wholeDomainRefutation: PurityRefutation?
     }
 
+    /// What `EffectAnnotationParser` reads on one function or variable.
+    struct DeclaredAnswer {
+        let name: String
+        /// `parseEffect(declaration:)`, or nil when it reads none.
+        let effect: Effect?
+        /// `declaresUnknownEffect(declaration:)`.
+        let isUnknown: Bool
+        /// `isClockDeterministic(declaration:)`.
+        let isClockDeterministic: Bool
+    }
+
     /// The file `Given the Swift file:` wrote, parsed.
     private(set) var file: SourceFileSyntax?
     /// What `When construction facts are built from the file` built, or nil when it hasn't run.
@@ -63,6 +90,11 @@ final class EffectWorld {
     /// What the `When` step found, one answer for each function, closure or property, in the order of the
     /// file.
     private(set) var purity: (subject: Subject, answers: [PurityAnswer])?
+
+    /// The attributes `Given the attributes that declare an effect are:` lists, or the library's own.
+    var recognition = EffectAnnotationParser.AttributeRecognition.default
+    /// What `When the annotations are read` found, one answer for each function and variable, in the order of the file.
+    private(set) var declared: [DeclaredAnswer]?
 
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the library
     /// would judge the repaired code, not the code the scenario shows.
@@ -125,6 +157,34 @@ final class EffectWorld {
         purity = (.property, answers)
     }
 
+    /// `When the annotations are read`: an `EffectAnnotationParser` asks about each function and each `let` or `var` in
+    /// the file, local ones included.
+    func readAnnotations() throws {
+        let parser = EffectAnnotationParser(recognition: recognition)
+        let finder = AnnotatedFinder(viewMode: .sourceAccurate)
+        finder.walk(try requireFile())
+        declared = try finder.declarations.map { declaration in
+            if let function = declaration.as(FunctionDeclSyntax.self) {
+                return DeclaredAnswer(
+                    name: function.name.text,
+                    effect: parser.parseEffect(declaration: function),
+                    isUnknown: parser.declaresUnknownEffect(declaration: function),
+                    isClockDeterministic: parser.isClockDeterministic(declaration: function)
+                )
+            }
+            guard let variable = declaration.as(VariableDeclSyntax.self),
+                  let pattern = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else {
+                throw StepFailure("A declaration has no name for the table: \(declaration)")
+            }
+            return DeclaredAnswer(
+                name: pattern.identifier.text,
+                effect: parser.parseEffect(declaration: variable),
+                isUnknown: parser.declaresUnknownEffect(declaration: variable),
+                isClockDeterministic: parser.isClockDeterministic(declaration: variable)
+            )
+        }
+    }
+
     func requireFile() throws -> SourceFileSyntax {
         guard let file else {
             throw StepFailure("No Swift file yet: a scenario starts with \"Given the Swift file:\".")
@@ -137,6 +197,13 @@ final class EffectWorld {
             throw StepFailure("No construction facts yet: \"construction facts are built from the file\" comes first.")
         }
         return constructionFacts
+    }
+
+    func requireDeclared() throws -> [DeclaredAnswer] {
+        guard let declared else {
+            throw StepFailure("No annotations were read yet: \"the annotations are read\" comes first.")
+        }
+        return declared
     }
 
     func requirePurity() throws -> (subject: Subject, answers: [PurityAnswer]) {
