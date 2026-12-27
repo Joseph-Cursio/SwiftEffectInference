@@ -214,7 +214,7 @@ struct EffectStepsTests {
 
     @Test(arguments: [
         failing, failingForClosures, failingForProperties, failingForConstruction, failingForLattice,
-        failingForAnnotations,
+        failingForAnnotations, failingForCallSites,
     ].flatMap(\.self))
     func theStepFails(_ glue: Case) async throws {
         let result = try await Self.run(glue.steps)
@@ -229,7 +229,7 @@ struct EffectStepsTests {
 
     @Test(arguments: [
         passing, passingForClosures, passingForProperties, passingForConstruction, passingForLattice,
-        passingForAnnotations,
+        passingForAnnotations, passingForCallSites,
     ].flatMap(\.self))
     func theScenarioPasses(_ glue: Case) async throws {
         let result = try await Self.run(glue.steps)
