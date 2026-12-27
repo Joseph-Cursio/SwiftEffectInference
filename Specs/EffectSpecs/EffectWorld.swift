@@ -49,6 +49,16 @@ private final class AnnotatedFinder: SyntaxVisitor {
     }
 }
 
+/// Collects every call, wherever it is. In a chain, the last call comes first: `a().b()`, then `a()`.
+private final class CallFinder: SyntaxVisitor {
+    private(set) var calls: [FunctionCallExprSyntax] = []
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        calls.append(node)
+        return .visitChildren
+    }
+}
+
 /// What one scenario has set up and found. Each scenario gets its own, and nothing in it is shared, so scenarios can
 /// run in parallel.
 final class EffectWorld {
@@ -83,6 +93,16 @@ final class EffectWorld {
         let isClockDeterministic: Bool
     }
 
+    /// What `CallSiteEffectInferrer` says about one call.
+    struct CallAnswer {
+        /// The call as written, up to its arguments: `mailer.send`.
+        let name: String
+        /// `infer(call:imports:enabledFrameworks:)`, or nil when no rule applies.
+        let effect: Effect?
+        /// `inferenceReason(for:imports:enabledFrameworks:)`.
+        let reason: String?
+    }
+
     /// The file `Given the Swift file:` wrote, parsed.
     private(set) var file: SourceFileSyntax?
     /// What `When construction facts are built from the file` built, or nil when it hasn't run.
@@ -95,6 +115,11 @@ final class EffectWorld {
     var recognition = EffectAnnotationParser.AttributeRecognition.default
     /// What `When the annotations are read` found, one answer for each function and variable, in the order of the file.
     private(set) var declared: [DeclaredAnswer]?
+
+    /// The frameworks `Given only the rules for {string} are turned on` names, or nil for all of them.
+    var enabledFrameworks: Set<String>?
+    /// What `When the effect of every call is inferred` found, one answer for each call, in the order of the file.
+    private(set) var calls: [CallAnswer]?
 
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the library
     /// would judge the repaired code, not the code the scenario shows.
@@ -185,6 +210,26 @@ final class EffectWorld {
         }
     }
 
+    /// `When the effect of every call is inferred`: `CallSiteEffectInferrer` asks about each call in the file, with the
+    /// modules the file imports.
+    func inferCalls() throws {
+        let source = try requireFile()
+        let imports = ImportCollector.imports(in: source)
+        let finder = CallFinder(viewMode: .sourceAccurate)
+        finder.walk(source)
+        calls = finder.calls.map { call in
+            CallAnswer(
+                name: call.calledExpression.trimmedDescription,
+                effect: CallSiteEffectInferrer.infer(
+                    call: call, imports: imports, enabledFrameworks: enabledFrameworks
+                ),
+                reason: CallSiteEffectInferrer.inferenceReason(
+                    for: call, imports: imports, enabledFrameworks: enabledFrameworks
+                )
+            )
+        }
+    }
+
     func requireFile() throws -> SourceFileSyntax {
         guard let file else {
             throw StepFailure("No Swift file yet: a scenario starts with \"Given the Swift file:\".")
@@ -204,6 +249,13 @@ final class EffectWorld {
             throw StepFailure("No annotations were read yet: \"the annotations are read\" comes first.")
         }
         return declared
+    }
+
+    func requireCalls() throws -> [CallAnswer] {
+        guard let calls else {
+            throw StepFailure("No calls were looked at yet: \"the effect of every call is inferred\" comes first.")
+        }
+        return calls
     }
 
     func requirePurity() throws -> (subject: Subject, answers: [PurityAnswer]) {
