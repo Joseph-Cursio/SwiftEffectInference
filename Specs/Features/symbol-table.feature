@@ -285,8 +285,6 @@ Feature: Finding the function behind a call
         | card.cancel() | none          |
         | card.check()  | nonIdempotent |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/86
-    @wip
     Scenario: Those that agree also count as one for a closure after the call
       Given the Swift file:
         """swift

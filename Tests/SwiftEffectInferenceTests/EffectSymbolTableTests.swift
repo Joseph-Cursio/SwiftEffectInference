@@ -236,4 +236,27 @@ struct EffectSymbolTableTests {
         // no upward inference from it.
         #expect(table.upwardInferredEffect(for: sig("caller")) == nil)
     }
+
+    @Test("a callee annotated twice with one effect contributes it to its caller")
+    func agreeingDuplicatesReachTheCaller() {
+        let source = Self.parse("""
+        protocol Payment {
+            @NonIdempotent
+            func pay(_ amount: Int)
+        }
+        struct Card: Payment {
+            @NonIdempotent
+            func pay(_ amount: Int) {}
+        }
+        func caller() {
+            card.pay(1)
+        }
+        """)
+        var table = EffectSymbolTable.build(from: source)
+        table.applyBodyInference(to: [source]) { _, _ in nil }
+
+        #expect(table.isCollision(signature: sig("pay", ["_"])) == true)
+        #expect(table.upwardInferredEffect(for: sig("caller")) == .nonIdempotent)
+        #expect(table.upwardInference(for: sig("caller"))?.anchor == .declared)
+    }
 }

@@ -53,6 +53,28 @@ struct CallSiteSugarProbeTests {
         #expect(try declaredEffect(forCallTo: "perform", in: source) == .nonIdempotent)
     }
 
+    @Test("a trailing closure, when two declarations agree on the effect")
+    func trailingClosureOfAgreeingDuplicates() throws {
+        let source = """
+        struct Card {
+            /// @lint.effect non_idempotent
+            func run(_ body: () -> Void) {}
+        }
+        struct Cash {
+            /// @lint.effect non_idempotent
+            func run(_ body: () -> Void) {}
+        }
+
+        func caller() {
+            card.run { }
+        }
+        """
+
+        // The call's label list, ["_"], is also the declared one. Two declarations that agree
+        // count as one, so that must not be taken for a withdrawn signature.
+        #expect(try declaredEffect(forCallTo: "run", in: source) == .nonIdempotent)
+    }
+
     @Test("a trailing closure after ordinary arguments")
     func trailingClosureAfterArguments() throws {
         let source = """

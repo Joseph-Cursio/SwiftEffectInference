@@ -81,7 +81,7 @@ extension EffectSymbolTable {
             if ContinuousClock.now >= deadline { return }
             let inferred = BodyEffectInferrer.inferEffects(in: source) { call in
                 if let sig = FunctionSignature.from(call: call) {
-                    if isCollision(signature: sig) { return nil }
+                    if isWithdrawn(signature: sig) { return nil }
                     if let declared = effect(for: sig) {
                         // The one anchor a human wrote. Everything that
                         // reaches a conclusion through here, and only

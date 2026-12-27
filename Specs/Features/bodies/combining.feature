@@ -267,8 +267,6 @@ Feature: What a function's calls add up to
         | stop     | none   |
         | finish   | none   |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/86
-    @wip
     Scenario: If they declare the same effect, a call has that effect
       Given the Swift file:
         """swift
