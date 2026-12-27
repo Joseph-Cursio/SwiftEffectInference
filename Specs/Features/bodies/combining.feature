@@ -196,8 +196,6 @@ Feature: What a function's calls add up to
         | cancel   | nonIdempotent | declarations |
         | finish   | observational | declarations |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/85
-    @wip
     Scenario: Also when they are in the same file
       Given the Swift file:
         """swift
@@ -267,8 +265,6 @@ Feature: What a function's calls add up to
         | stop     | none   |
         | finish   | none   |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/86
-    @wip
     Scenario: If they declare the same effect, a call has that effect
       Given the Swift file:
         """swift

@@ -67,6 +67,28 @@ public struct BodyInference: Sendable, Equatable {
         self.depth = depth
         self.anchor = anchor
     }
+
+    /// Combines two inferences about one signature: from two passes, or from two
+    /// declarations a call can't tell apart. The effect is the lub of the two,
+    /// and the depth the larger.
+    func merged(with other: Self) -> Self {
+        // The anchor follows the *effect*, not the depth, because it is a claim
+        // about what justifies the value being reported. When one side's effect
+        // wins the lub outright, only that side's justification is in play; the
+        // loser's anchor describes a value nobody is reporting. On a tie the
+        // stronger anchor wins, matching `BodyEffectInferrer.combine`: either
+        // justification alone supports the same value, so an annotation-backed
+        // one is available.
+        let mergedAnchor: Anchor
+        if other.effect.rank > effect.rank {
+            mergedAnchor = other.anchor
+        } else if effect.rank > other.effect.rank {
+            mergedAnchor = anchor
+        } else {
+            mergedAnchor = Anchor.strongest(anchor, other.anchor)
+        }
+        return Self(effect: effect.lub(other.effect), depth: max(depth, other.depth), anchor: mergedAnchor)
+    }
 }
 
 /// Shared scaffolding for the unannotated-declaration collectors below.
@@ -170,6 +192,9 @@ public enum BodyEffectInferrer {
     /// callees)`. Callees whose effect is *not* the lub are still walked
     /// and counted (so an unrelated 5-hop callee doesn't inflate depth
     /// when a closer callee determines the lub).
+    ///
+    /// Functions with one signature share a result, since a call to one of them
+    /// could be a call to any: the lub of what their bodies give.
     public static func inferEffects(
         in source: SourceFileSyntax,
         parser: EffectAnnotationParser = EffectAnnotationParser(),
@@ -184,7 +209,7 @@ public enum BodyEffectInferrer {
             let calleeResults = collectResults(in: Syntax(body), resolve: resolveCalleeEffect)
             guard let inference = combine(calleeResults: calleeResults) else { continue }
             let signature = FunctionSignature.from(declaration: decl)
-            results[signature] = inference
+            results[signature] = results[signature]?.merged(with: inference) ?? inference
         }
 
         // Closure-literal bindings (`let handler = { ... }`) participate
@@ -205,7 +230,7 @@ public enum BodyEffectInferrer {
                 resolve: resolveCalleeEffect
             )
             guard let inference = combine(calleeResults: calleeResults) else { continue }
-            results[signature] = inference
+            results[signature] = results[signature]?.merged(with: inference) ?? inference
         }
 
         return results

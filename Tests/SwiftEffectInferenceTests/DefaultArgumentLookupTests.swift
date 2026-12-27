@@ -220,6 +220,32 @@ struct DefaultArgumentLookupTests {
         #expect(try declaredEffect(forCallTo: "send", in: source) == nil)
     }
 
+    @Test("a withdrawn declaration still counts among those a call could reach")
+    func withdrawnDeclarationStaysAmbiguous() throws {
+        let source = """
+        struct Letter {
+            /// @lint.effect pure
+            func send(to address: String, cc: String? = nil) {}
+        }
+        struct Mail {
+            /// @lint.effect non_idempotent
+            func send(to address: String, cc: String? = nil) {}
+        }
+        struct Draft {
+            /// @lint.effect pure
+            func send(to address: String, bcc: String? = nil) {}
+        }
+
+        func caller() {
+            mail.send(to: "a@b.c")
+        }
+        """
+
+        // `Letter` and `Mail` withdraw `send(to:cc:)`. That must not leave `Draft` as the only
+        // candidate: the call could still be `Mail`'s.
+        #expect(try declaredEffect(forCallTo: "send", in: source) == nil)
+    }
+
     @Test("two ambiguous declarations that agree on the effect still resolve")
     func ambiguousOverloadsAgreeingOnEffectResolve() throws {
         let source = """

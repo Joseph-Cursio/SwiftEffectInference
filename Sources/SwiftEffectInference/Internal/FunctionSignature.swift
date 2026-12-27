@@ -86,77 +86,21 @@ public struct DeclarationShape: Sendable, Hashable {
 
     /// Whether `callSite` could have resolved to this declaration.
     ///
-    /// Trailing closures bind to the *last* parameters, so they are matched from the tail
-    /// inwards and the ordinary arguments are matched against what remains. Within the ordinary
-    /// arguments the rule is Swift's own: they appear in declaration order, and only omittable
-    /// parameters may be skipped. So argument order still matters, an unknown label still fails,
-    /// and a missing *required* parameter still fails — the match is looser than string
-    /// equality, but no looser than the compiler.
+    /// The rule is Swift's own: the ordinary arguments appear in declaration order, and only
+    /// omittable parameters may be skipped. The first trailing closure goes to the first later
+    /// parameter that lets the rest of the call fit (SE-0286), and any further ones follow by
+    /// label. So argument order still matters, an unknown label still fails, and a missing
+    /// *required* parameter still fails. The one thing this doesn't know is which parameters
+    /// take a function, so it accepts a little more than the compiler does.
     public func accepts(_ callSite: CallSiteShape) -> Bool {
-        guard callSite.signature.name == name else { return false }
-
-        let callLabels = callSite.signature.argumentLabels
+        let labels = callSite.signature.argumentLabels
         let trailing = callSite.trailingClosureCount
+        guard callSite.signature.name == name, trailing <= labels.count else { return false }
 
-        // Trailing closures occupy the final parameters, one for one. More trailing closures
-        // than parameters is not this declaration.
-        guard trailing <= parameters.count, trailing <= callLabels.count else { return false }
-
-        let boundary = parameters.count - trailing
-        let trailingParameters = parameters[boundary...]
-        let trailingLabels = callLabels[(callLabels.count - trailing)...]
-
-        // The first trailing closure's label is dropped by Swift, so it matches whatever the
-        // declaration calls that parameter. Any further trailing closures do carry their labels.
-        for (offset, (parameter, label)) in zip(trailingParameters, trailingLabels).enumerated()
-        where offset > 0 && parameter.label != label {
-            return false
-        }
-
-        return acceptsOrdinaryArguments(
-            Array(callLabels.prefix(callLabels.count - trailing)),
-            against: Array(parameters.prefix(boundary))
-        )
-    }
-
-    /// Whether the non-trailing-closure arguments could have filled `declared`.
-    func acceptsOrdinaryArguments(
-        _ callLabels: [String],
-        against declared: [Parameter]
-    ) -> Bool {
-        var declaredIndex = 0
-        var callIndex = 0
-
-        while callIndex < callLabels.count {
-            let callLabel = callLabels[callIndex]
-
-            // Step over parameters the call chose not to supply. Only omittable ones may be
-            // skipped; reaching a required parameter that does not match means no match.
-            while declaredIndex < declared.count,
-                  declared[declaredIndex].label != callLabel,
-                  declared[declaredIndex].isOmittable {
-                declaredIndex += 1
-            }
-            guard declaredIndex < declared.count,
-                  declared[declaredIndex].label == callLabel else {
-                return false
-            }
-
-            if declared[declaredIndex].isVariadic {
-                // A variadic swallows its labelled argument plus every unlabelled one that
-                // immediately follows: `publish(events: "a", "b")` is one parameter, two args.
-                callIndex += 1
-                while callIndex < callLabels.count, callLabels[callIndex] == "_" {
-                    callIndex += 1
-                }
-            } else {
-                callIndex += 1
-            }
-            declaredIndex += 1
-        }
-
-        // Whatever the call never reached must be omittable.
-        return declared[declaredIndex...].allSatisfy(\.isOmittable)
+        return CallShape(
+            ordinary: Array(labels.dropLast(trailing)),
+            trailing: Array(labels.suffix(trailing))
+        ).reaches(parameters)
     }
 }
 

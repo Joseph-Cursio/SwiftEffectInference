@@ -221,8 +221,6 @@ Feature: Finding the function behind a call
         | load { }                 | none          | none                       |
         | load(onSuccess: { }) { } | nonIdempotent | load(onSuccess:onFailure:) |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/96
-    @wip
     Scenario: The closure can come before parameters with a default value
       Given the Swift file:
         """swift
@@ -285,8 +283,6 @@ Feature: Finding the function behind a call
         | card.cancel() | none          |
         | card.check()  | nonIdempotent |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/86
-    @wip
     Scenario: Those that agree also count as one for a closure after the call
       Given the Swift file:
         """swift
@@ -374,8 +370,6 @@ Feature: Finding the function behind a call
         | pay(amount: 1)          | none          | none              |
         | pay(amount: 1, code: 2) | idempotent    | pay(amount:code:) |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/97
-    @wip
     Scenario: Functions whose authors disagree still count among those that fit
       Given the Swift file:
         """swift

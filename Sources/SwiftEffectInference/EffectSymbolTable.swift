@@ -253,7 +253,7 @@ public struct EffectSymbolTable: Sendable {
         }
         // A signature withdrawn by collision stays withdrawn — do not let shape
         // matching resurrect an ambiguity the collision policy already refused.
-        if isCollision(signature: signature) {
+        if isWithdrawn(signature: signature) {
             return nil
         }
         return effectFromDeclarationShapes(callSite: callSite)
@@ -279,13 +279,14 @@ public struct EffectSymbolTable: Sendable {
 
     /// The effect of the annotated declarations that could accept `callSite`, or `nil` when
     /// none could or when they disagree.
+    ///
+    /// A declaration whose signature was withdrawn still counts here. The call could reach it
+    /// like any other, so leaving it out would make the answer surer because authors disagree.
     private func effectFromDeclarationShapes(callSite: CallSiteShape) -> Effect? {
         guard let candidates = shapesByName[callSite.signature.name] else { return nil }
 
         var matched: Set<Effect> = []
-        for candidate in candidates
-        where entriesBySignature[candidate.shape.signature] != nil
-            && candidate.shape.accepts(callSite) {
+        for candidate in candidates where candidate.shape.accepts(callSite) {
             matched.insert(candidate.effect)
         }
 
@@ -296,9 +297,16 @@ public struct EffectSymbolTable: Sendable {
     }
 
     /// `true` if two or more annotated declarations of `signature` were
-    /// encountered.
+    /// encountered, whether or not they agree on the effect.
     public func isCollision(signature: FunctionSignature) -> Bool {
         (annotatedCounts[signature] ?? 0) > 1
+    }
+
+    /// `true` if annotated declarations of `signature` disagree, so that the
+    /// collision policy withdrew its entry. Declarations that agree count as
+    /// one, and keep theirs.
+    func isWithdrawn(signature: FunctionSignature) -> Bool {
+        isCollision(signature: signature) && entriesBySignature[signature] == nil
     }
 
     /// Returns the upward-inferred effect for `signature` if body analysis

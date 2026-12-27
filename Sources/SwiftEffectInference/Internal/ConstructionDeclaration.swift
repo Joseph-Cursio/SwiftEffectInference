@@ -96,7 +96,7 @@ struct ConstructionInitializer: Sendable, Equatable {
     }
 }
 
-/// The arguments a construction call writes, split the way Swift binds them.
+/// The arguments a call writes, split the way Swift binds them.
 struct CallShape: Hashable {
     /// The labels of the parenthesized arguments, `_` for an unlabelled one.
     let ordinary: [String]
@@ -125,7 +125,7 @@ struct CallShape: Hashable {
     /// Every label written, for deciding which defaults the call omitted.
     var labels: [String] { ordinary + trailing }
 
-    /// Whether this call could have reached an initializer with `parameters`.
+    /// Whether this call could have reached an initializer or function with `parameters`.
     ///
     /// The parenthesized arguments match in order, skipping only omittable parameters. The first
     /// trailing closure is matched by forward scan (SE-0286): it may bind to any later parameter
