@@ -3,62 +3,6 @@ import SwiftEffectInference
 import SwiftParser
 import SwiftSyntax
 
-/// Collects every function declaration, wherever it is.
-private final class FunctionFinder: SyntaxVisitor {
-    private(set) var functions: [FunctionDeclSyntax] = []
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        functions.append(node)
-        return .visitChildren
-    }
-}
-
-/// Collects every closure, wherever it is, nested ones included.
-private final class ClosureFinder: SyntaxVisitor {
-    private(set) var closures: [ClosureExprSyntax] = []
-
-    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-        closures.append(node)
-        return .visitChildren
-    }
-}
-
-/// Collects every accessor block, wherever it is: that of each computed or observed property, and of each subscript.
-private final class AccessorFinder: SyntaxVisitor {
-    private(set) var accessors: [AccessorBlockSyntax] = []
-
-    override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
-        accessors.append(node)
-        return .visitChildren
-    }
-}
-
-/// Collects every declaration `EffectAnnotationParser` can be asked about, wherever it is: each function, and each
-/// `let` or `var`.
-private final class AnnotatedFinder: SyntaxVisitor {
-    private(set) var declarations: [DeclSyntax] = []
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        declarations.append(DeclSyntax(node))
-        return .visitChildren
-    }
-
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        declarations.append(DeclSyntax(node))
-        return .visitChildren
-    }
-}
-
-/// Collects every call, wherever it is. In a chain, the last call comes first: `a().b()`, then `a()`.
-private final class CallFinder: SyntaxVisitor {
-    private(set) var calls: [FunctionCallExprSyntax] = []
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        calls.append(node)
-        return .visitChildren
-    }
-}
-
 /// What one scenario has set up and found. Each scenario gets its own, and nothing in it is shared, so scenarios can
 /// run in parallel.
 final class EffectWorld {
@@ -103,13 +47,6 @@ final class EffectWorld {
         let reason: String?
     }
 
-    /// What `EffectSymbolTable` worked out about one function or closure from its body.
-    struct BodyAnswer {
-        let name: String
-        /// `upwardInference(for:)`, or nil when nothing was worked out.
-        let inference: BodyInference?
-    }
-
     /// The file `Given the Swift file:` wrote, parsed.
     private(set) var file: SourceFileSyntax?
     /// The files `And another Swift file:` added, parsed.
@@ -132,7 +69,9 @@ final class EffectWorld {
 
     /// What a `When` step about bodies found, one answer for each function and each closure a `let` or `var` holds, in
     /// the order of the files.
-    private(set) var bodies: [BodyAnswer]?
+    var bodies: [BodyAnswer]?
+    /// The table that `When the symbol table is built` or a step about bodies made.
+    var table: EffectSymbolTable?
 
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the library
     /// would judge the repaired code, not the code the scenario shows.
@@ -140,7 +79,7 @@ final class EffectWorld {
         file = try Self.parse(text)
     }
 
-    /// `And another Swift file:`, which only the steps about bodies read.
+    /// `And another Swift file:`, which only the steps about bodies and the symbol table read.
     func writeAnother(_ text: String) throws {
         _ = try requireFile()
         otherFiles.append(try Self.parse(text))
@@ -201,7 +140,7 @@ final class EffectWorld {
     /// the file, local ones included.
     func readAnnotations() throws {
         let parser = EffectAnnotationParser(recognition: recognition)
-        let finder = AnnotatedFinder(viewMode: .sourceAccurate)
+        let finder = SyntaxFinder.Annotated(viewMode: .sourceAccurate)
         finder.walk(try requireFile())
         declared = try finder.declarations.map { declaration in
             if let function = declaration.as(FunctionDeclSyntax.self) {
@@ -230,7 +169,7 @@ final class EffectWorld {
     func inferCalls() throws {
         let source = try requireFile()
         let imports = ImportCollector.imports(in: source)
-        let finder = CallFinder(viewMode: .sourceAccurate)
+        let finder = SyntaxFinder.Calls(viewMode: .sourceAccurate)
         finder.walk(source)
         calls = finder.calls.map { call in
             CallAnswer(
@@ -242,36 +181,6 @@ final class EffectWorld {
                     for: call, imports: imports, enabledFrameworks: enabledFrameworks
                 )
             )
-        }
-    }
-
-    /// `When the effect of every function is inferred from its body`, and the phrases that follow calls into other
-    /// functions: an `EffectSymbolTable` of the effects the files declare works out the others. A call to a function it
-    /// knows nothing about is guessed by `CallSiteEffectInferrer`, with the modules that call's file imports.
-    /// - Parameters:
-    ///   - following: Whether it goes through the files more than once.
-    ///   - maxHops: How many more times it goes through them at most, or nil for the library's own limit.
-    func inferBodies(following: Bool, maxHops: Int? = nil) throws {
-        let sources = [try requireFile()] + otherFiles
-        var table = EffectSymbolTable()
-        for source in sources { table.merge(source: source) }
-        let frameworks = enabledFrameworks
-        let guess = { (call: FunctionCallExprSyntax, source: SourceFileSyntax) in
-            CallSiteEffectInferrer.infer(
-                call: call, imports: ImportCollector.imports(in: source), enabledFrameworks: frameworks
-            )
-        }
-        if let maxHops {
-            table.applyBodyInference(
-                to: sources, multiHop: following, maxHops: maxHops, heuristicEffectForCall: guess
-            )
-        } else {
-            table.applyBodyInference(to: sources, multiHop: following, heuristicEffectForCall: guess)
-        }
-        bodies = sources.flatMap { source in
-            let finder = AnnotatedFinder(viewMode: .sourceAccurate)
-            finder.walk(source)
-            return finder.declarations.compactMap { Self.bodyAnswer(about: $0, from: table) }
         }
     }
 
@@ -303,13 +212,6 @@ final class EffectWorld {
         return calls
     }
 
-    func requireBodies() throws -> [BodyAnswer] {
-        guard let bodies else {
-            throw StepFailure("No bodies were looked at yet: a When step about them comes first.")
-        }
-        return bodies
-    }
-
     func requirePurity() throws -> (subject: Subject, answers: [PurityAnswer]) {
         guard let purity else {
             throw StepFailure("Nothing was inferred yet: a When step comes before this.")
@@ -326,42 +228,23 @@ final class EffectWorld {
         return parsed
     }
 
-    /// What `table` worked out about a function, or about a variable that holds a closure. Nil for any other variable.
-    private static func bodyAnswer(about declaration: DeclSyntax, from table: EffectSymbolTable) -> BodyAnswer? {
-        if let function = declaration.as(FunctionDeclSyntax.self) {
-            let signature = FunctionSignature.from(declaration: function)
-            return BodyAnswer(name: function.name.text, inference: table.upwardInference(for: signature))
-        }
-        guard let variable = declaration.as(VariableDeclSyntax.self),
-              let binding = variable.bindings.first,
-              binding.initializer?.value.is(ClosureExprSyntax.self) == true,
-              let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else {
-            return nil
-        }
-        let signature = FunctionSignature.from(declaration: variable)
-        return BodyAnswer(
-            name: pattern.identifier.text,
-            inference: signature.flatMap { table.upwardInference(for: $0) }
-        )
-    }
-
     /// Every function `file` declares, in the order of the file.
     private static func functions(in file: SourceFileSyntax) -> [FunctionDeclSyntax] {
-        let finder = FunctionFinder(viewMode: .sourceAccurate)
+        let finder = SyntaxFinder.Functions(viewMode: .sourceAccurate)
         finder.walk(file)
         return finder.functions
     }
 
     /// Every closure in `file`, in the order of the file.
     private static func closures(in file: SourceFileSyntax) -> [ClosureExprSyntax] {
-        let finder = ClosureFinder(viewMode: .sourceAccurate)
+        let finder = SyntaxFinder.Closures(viewMode: .sourceAccurate)
         finder.walk(file)
         return finder.closures
     }
 
     /// The accessors of every property and subscript in `file`, in the order of the file.
     private static func accessors(in file: SourceFileSyntax) -> [AccessorBlockSyntax] {
-        let finder = AccessorFinder(viewMode: .sourceAccurate)
+        let finder = SyntaxFinder.Accessors(viewMode: .sourceAccurate)
         finder.walk(file)
         return finder.accessors
     }
