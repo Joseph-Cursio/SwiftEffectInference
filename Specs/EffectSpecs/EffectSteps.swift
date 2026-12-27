@@ -47,6 +47,9 @@ enum EffectSteps {
         try registry.define("the Swift file:") { world, context in
             try world.write(context.docString().content)
         }
+        try registry.define("construction facts are built from the file") { world, _ in
+            try world.buildConstructionFacts()
+        }
         try registry.define("the purity of every function is inferred") { world, _ in
             try world.inferPurity()
         }
@@ -60,7 +63,19 @@ enum EffectSteps {
             let purity = try world.requirePurity()
             try checkVerdicts(of: purity.answers, for: purity.subject, against: context.dataTable())
         }
+        try registry.define("constructing these types is refuted:") { world, context in
+            try checkRefutedTypes(in: world.requireConstructionFacts(), against: context.dataTable())
+        }
         return registry
+    }
+
+    /// Every type the facts refute, by its qualified name in alphabetical order, with the reason a consumer would
+    /// report at the type.
+    private static func checkRefutedTypes(in facts: ConstructionFacts, against table: DataTable) throws {
+        let header = table.header ?? []
+        try expect(header == ["type", "reason"], "The table's columns are \"type\" and \"reason\".")
+        let actual = facts.refutedTypeNames.map { [$0, facts.refutation(constructing: $0)?.description ?? ""] }
+        try expectEqual(rows: actual, Array(table.rows.dropFirst()), what: "The refuted types", header: header)
     }
 
     /// Each function's, closure's or property's verdict and reasons, in the table's columns, one row for each in the
