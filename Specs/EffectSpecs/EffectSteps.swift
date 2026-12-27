@@ -66,6 +66,7 @@ enum EffectSteps {
         try registry.define("constructing these types is refuted:") { world, context in
             try checkRefutedTypes(in: world.requireConstructionFacts(), against: context.dataTable())
         }
+        try defineLatticeSteps(in: &registry)
         return registry
     }
 
