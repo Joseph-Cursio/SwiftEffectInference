@@ -23,6 +23,16 @@ private final class ClosureFinder: SyntaxVisitor {
     }
 }
 
+/// Collects every accessor block, wherever it is: that of each computed or observed property, and of each subscript.
+private final class AccessorFinder: SyntaxVisitor {
+    private(set) var accessors: [AccessorBlockSyntax] = []
+
+    override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
+        accessors.append(node)
+        return .visitChildren
+    }
+}
+
 /// What one scenario has set up and found. Each scenario gets its own, and nothing in it is shared, so scenarios can
 /// run in parallel.
 final class EffectWorld {
@@ -30,24 +40,26 @@ final class EffectWorld {
     enum Subject: String {
         case function
         case closure
+        case property
     }
 
-    /// What `PurityInferrer` says about one function or closure.
+    /// What `PurityInferrer` says about one function, closure or property.
     struct PurityAnswer {
-        /// The function's name, as declared, or that of the constant the closure helps define.
+        /// The function's name, as declared, that of the constant the closure helps define, or the property's.
         let name: String
-        /// A closure's is `.pure` or `.refuted`, never `.pureButPartial`.
+        /// A closure's or property's is `.pure` or `.refuted`, never `.pureButPartial`.
         let verdict: PurityVerdict
         /// `refutation(for:)`: why the verdict is `.refuted`, or nil when it isn't.
         let refutation: PurityRefutation?
         /// `wholeDomainRefutation(for:)`: why the function isn't pure over its whole domain, or nil when it is. The
-        /// library doesn't ask this about a closure, so it is nil for one.
+        /// library doesn't ask this about a closure or property, so it is nil for one.
         let wholeDomainRefutation: PurityRefutation?
     }
 
     /// The file `Given the Swift file:` wrote, parsed.
     private(set) var file: SourceFileSyntax?
-    /// What the `When` step found, one answer for each function or closure, in the order of the file.
+    /// What the `When` step found, one answer for each function, closure or property, in the order of the
+    /// file.
     private(set) var purity: (subject: Subject, answers: [PurityAnswer])?
 
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the library
@@ -90,6 +102,21 @@ final class EffectWorld {
         purity = (.closure, answers)
     }
 
+    /// `When the purity of every property with accessors is inferred`: a `PurityInferrer` with no construction facts
+    /// asks about each computed or observed property and each subscript in the file, local ones included.
+    func inferPropertyPurity() throws {
+        let inferrer = PurityInferrer()
+        let answers = try Self.accessors(in: requireFile()).map { accessor in
+            PurityAnswer(
+                name: try Self.name(of: accessor),
+                verdict: inferrer.isPure(accessor) ? .pure : .refuted,
+                refutation: inferrer.refutation(for: accessor),
+                wholeDomainRefutation: nil
+            )
+        }
+        purity = (.property, answers)
+    }
+
     func requireFile() throws -> SourceFileSyntax {
         guard let file else {
             throw StepFailure("No Swift file yet: a scenario starts with \"Given the Swift file:\".")
@@ -116,6 +143,22 @@ final class EffectWorld {
         let finder = ClosureFinder(viewMode: .sourceAccurate)
         finder.walk(file)
         return finder.closures
+    }
+
+    /// The accessors of every property and subscript in `file`, in the order of the file.
+    private static func accessors(in file: SourceFileSyntax) -> [AccessorBlockSyntax] {
+        let finder = AccessorFinder(viewMode: .sourceAccurate)
+        finder.walk(file)
+        return finder.accessors
+    }
+
+    /// The name of the property `accessor` belongs to, or `subscript` for a subscript's.
+    private static func name(of accessor: AccessorBlockSyntax) throws -> String {
+        if accessor.parent?.is(SubscriptDeclSyntax.self) == true { return "subscript" }
+        if let pattern = accessor.parent?.as(PatternBindingSyntax.self)?.pattern.as(IdentifierPatternSyntax.self) {
+            return pattern.identifier.text
+        }
+        throw StepFailure("Some accessors belong to no named property or subscript: \(accessor)")
     }
 
     /// The name of the innermost constant whose value `closure` is in: `sorted`, for `let sorted = items.sorted { … }`.

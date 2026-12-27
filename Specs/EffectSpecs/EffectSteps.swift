@@ -3,11 +3,12 @@ import SwiftEffectInference
 
 /// The steps the features in Specs/Features use, exactly those Specs/STEPS.md lists. A new phrase goes in both.
 enum EffectSteps {
-    /// The columns `Then the verdicts are:` can have, each a part of what `PurityInferrer` says about a function or
-    /// closure.
+    /// The columns `Then the verdicts are:` can have, each a part of what `PurityInferrer` says about a function,
+    /// closure or property.
     enum VerdictColumn: String, CaseIterable {
         case function
         case closure
+        case property
         case verdict
         case reason
         case wholeDomainReason = "whole-domain reason"
@@ -17,13 +18,14 @@ enum EffectSteps {
             switch subject {
             case .function: [.function, .verdict, .reason, .wholeDomainReason]
             case .closure: [.closure, .verdict, .reason]
+            case .property: [.property, .verdict, .reason]
             }
         }
 
         /// This part of `answer`. One that wasn't refuted has an empty reason.
         func value(in answer: EffectWorld.PurityAnswer) -> String {
             switch self {
-            case .function, .closure: answer.name
+            case .function, .closure, .property: answer.name
             case .verdict: Self.words(for: answer.verdict)
             case .reason: answer.refutation?.description ?? ""
             case .wholeDomainReason: answer.wholeDomainRefutation?.description ?? ""
@@ -51,6 +53,9 @@ enum EffectSteps {
         try registry.define("the purity of every closure is inferred") { world, _ in
             try world.inferClosurePurity()
         }
+        try registry.define("the purity of every property with accessors is inferred") { world, _ in
+            try world.inferPropertyPurity()
+        }
         try registry.define("the verdicts are:") { world, context in
             let purity = try world.requirePurity()
             try checkVerdicts(of: purity.answers, for: purity.subject, against: context.dataTable())
@@ -58,8 +63,8 @@ enum EffectSteps {
         return registry
     }
 
-    /// Each function's or closure's verdict and reasons, in the table's columns, one row for each in the order of the
-    /// file.
+    /// Each function's, closure's or property's verdict and reasons, in the table's columns, one row for each in the
+    /// order of the file.
     private static func checkVerdicts(
         of answers: [EffectWorld.PurityAnswer],
         for subject: EffectWorld.Subject,
