@@ -23,7 +23,7 @@ These look like gaps in the code rather than in the docs. Each was checked by ru
 - **A local type's initializers count as the function's own calls.** Spec: bodies/calls.feature, tagged `@wip`. (#90)
 - **Body inference says `pure` of a function that also prints or changes state**, as it leaves out what it knows nothing about. Spec: bodies/combining.feature, tagged `@wip`. (#91)
 - **A recursive function's depth grows with every pass.** Spec: bodies/following.feature, tagged `@wip`. (#92)
-- **A trailing closure is taken for the last parameter**, so `retry { }` doesn't find `retry(operation:delay:)` with a default delay. Swift, and the library's own matching for initializers, go forward from the first. Spec: symbol-table.feature, tagged `@wip`. (#96)
+- **A trailing closure is taken for the last parameter**, so `retry { }` doesn't find `retry(operation:delay:)` with a default delay. Swift, and the library's own matching for initializers, go forward from the first. Spec: symbol-table.feature. (#96) **Fixed:** both use the same matching now.
 - **A withdrawn function drops out of the ones a call could reach**, so a call to it can get another function's effect. Spec: symbol-table.feature. (#97) **Fixed:** a function whose authors disagree counts among those that fit, so the call has no effect.
 - **A function that fits exactly but declares nothing is passed over** for a declared one with a default value. Spec: symbol-table.feature, tagged `@wip`. (#98)
 - **`declaration(matching:)` finds nothing where `effect(for:)` prefers the exact function**, or where one function is declared twice. Spec: symbol-table.feature, tagged `@wip`. (#99)

@@ -103,6 +103,42 @@ struct CallSiteSugarProbeTests {
         #expect(try declaredEffect(forCallTo: "enqueue", in: source) == .nonIdempotent)
     }
 
+    @Test("a trailing closure ahead of omitted defaults", arguments: [
+        "retry { }",
+        "retry(count: 3) { }",
+        "retry { } onFailure: { }",
+        "retry { } onProgress: { }",
+        "retry { } onProgress: { } onFailure: { }",
+        "retry(count: 3, operation: { }) { } onFailure: { }",
+        "retry(operation: { }, delay: 1)",
+    ])
+    func trailingClosureBeforeDefaults(call: String) throws {
+        // Swift matches trailing closures forward (SE-0286): the first goes to `operation`, not to
+        // the last parameter, and the labelled ones to theirs.
+        #expect(try declaredEffect(forCallTo: "retry", in: Self.retry + call) == .nonIdempotent)
+    }
+
+    @Test("a trailing closure whose call leaves out or misnames an argument", arguments: [
+        "retry { } onCancel: { }",
+        "retry { } onFailure: { } onProgress: { }",
+        "retry(times: 3) { }",
+        "retry(delay: 3) { }",
+        "retry()",
+    ])
+    func trailingClosureThatDoesNotFit(call: String) throws {
+        #expect(try declaredEffect(forCallTo: "retry", in: Self.retry + call) == nil)
+    }
+
+    private static let retry = """
+    /// @lint.effect non_idempotent
+    func retry(
+        count: Int = 1, operation: () -> Void, delay: Int = 0,
+        onProgress: () -> Void = {}, onFailure: () -> Void = {}
+    ) {}
+
+
+    """
+
     @Test("multiple trailing closures")
     func multipleTrailingClosures() throws {
         let source = """

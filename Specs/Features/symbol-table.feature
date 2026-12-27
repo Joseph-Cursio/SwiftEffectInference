@@ -221,8 +221,6 @@ Feature: Finding the function behind a call
         | load { }                 | none          | none                       |
         | load(onSuccess: { }) { } | nonIdempotent | load(onSuccess:onFailure:) |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/96
-    @wip
     Scenario: The closure can come before parameters with a default value
       Given the Swift file:
         """swift
