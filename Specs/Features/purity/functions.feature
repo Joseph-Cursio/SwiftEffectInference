@@ -7,9 +7,9 @@ Feature: Purity of a function
   The reason column is why a function is refuted. The whole-domain reason column answers the stricter question that
   isPure and inferredEffect(for:) ask: is it pure for every input? A function that throws never is.
 
-  Every scenario asks a PurityInferrer with no construction facts. Which tokens count as side effects or
-  nondeterminism, and what construction facts add, are for features of their own; this one uses mostly print, Date
-  and UUID.
+  Every scenario asks a PurityInferrer with no construction facts. markers.feature says which tokens count as side
+  effects or nondeterminism; this one uses mostly print, Date and UUID. What construction facts add is for a feature
+  of its own.
 
   Rule: A function with no side effect, no nondeterminism and nothing that can trap is pure
 

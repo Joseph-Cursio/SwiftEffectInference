@@ -31,7 +31,7 @@ The annotation grammars themselves are emitted by **[swiftidempotency](https://g
 
 ## Behavior
 
-[Specs/Features](Specs/Features) says exactly what the library answers about a piece of Swift, as Gherkin scenarios that run as tests, so they can't drift from the code the way prose can. So far, [purity/functions.feature](Specs/Features/purity/functions.feature) shows when `PurityInferrer` calls a function pure, pure but partial or refuted, which reason it gives, and in what order it looks. [Specs/README.md](Specs/README.md) says how to read and run them, and [docs/living-docs-review-2026-12.md](docs/living-docs-review-2026-12.md) where the docs and the code were found to disagree.
+[Specs/Features](Specs/Features) says exactly what the library answers about a piece of Swift, as Gherkin scenarios that run as tests, so they can't drift from the code the way prose can. So far, [purity/functions.feature](Specs/Features/purity/functions.feature) shows when `PurityInferrer` calls a function pure, pure but partial or refuted, which reason it gives, and in what order it looks, and [purity/markers.feature](Specs/Features/purity/markers.feature) lists the names it takes for a side effect or nondeterminism. [Specs/README.md](Specs/README.md) says how to read and run them, and [docs/living-docs-review-2026-12.md](docs/living-docs-review-2026-12.md) where the docs and the code were found to disagree.
 
 ## Build & test
 
