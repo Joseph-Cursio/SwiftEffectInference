@@ -955,6 +955,14 @@
       "label": "a static function mutates the type it is called on — Totals.merge(lhs, rhs) is a captured write"
     },
     {
+      "id": "identity-comparison-assigns",
+      "patch": "patches/identity-comparison-assigns.patch",
+      "shape": "captured-write",
+      "expected": "killed",
+      "test": "comparison",
+      "label": "only ==, !=, <= and >= compare — { selected === $0 } writes to selected"
+    },
+    {
       "id": "getter-effects-unread",
       "patch": "patches/getter-effects-unread.patch",
       "shape": "getter-effect",

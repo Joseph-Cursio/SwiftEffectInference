@@ -70,6 +70,13 @@ struct CapturedWriteTests {
         try expectWrite(to: name, in: source)
     }
 
+    @Test("a compound assignment is a write, whatever its operator", arguments: [
+        "+=", "-=", "&+=", "<<=", "??=", ".&=", ".|=", ".^=",
+    ])
+    func compoundAssignment(oper: String) throws {
+        try expectWrite(to: "total", in: "{ item in total \(oper) item }")
+    }
+
     // MARK: - inout
 
     @Test("a capture passed inout is written", arguments: [
@@ -119,6 +126,15 @@ struct CapturedWriteTests {
     }
 
     // MARK: - Not a captured write
+
+    /// These end in `=` as an assignment does (#59).
+    @Test("comparing a capture is not a write", arguments: [
+        "==", "!=", "<=", ">=", "===", "!==", "~=", ".==", ".!=", ".<=", ".>=",
+    ])
+    func comparison(oper: String) throws {
+        try expectNoWrite(in: "{ selected \(oper) $0 }")
+        try expectNoWrite(in: "{ $0 \(oper) selected }")
+    }
 
     @Test("a write to the closure's own names is not a captured write", arguments: [
         "{ item in var all = [item]; all.append(item); all.sort(); return all }",

@@ -142,6 +142,7 @@ Requires a clean working tree.
 | `optional-chain-hides-the-root` | captured-write | killed | `wrappedTarget` |
 | `unwrapped-self-is-a-local` | captured-write | killed | `unwrappedCapture` |
 | `static-call-mutates-its-type` | captured-write | killed | `readingCall` |
+| `identity-comparison-assigns` | captured-write | killed | `comparison` |
 | `getter-effects-unread` | getter-effect | killed | `declaredEffectRefutes` |
 | `base-less-current-unmatched` | purity-base-less-current | killed | `baseLessCurrent` |
 | `current-case-pattern-refuted` | purity-base-less-current | killed | `notBaseLess` |
