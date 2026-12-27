@@ -8,8 +8,8 @@ Feature: Purity of a function
   isPure and inferredEffect(for:) ask: is it pure for every input? A function that throws never is.
 
   Every scenario asks a PurityInferrer with no construction facts. markers.feature says which tokens count as side
-  effects or nondeterminism; this one uses mostly print, Date and UUID. What construction facts add is for a feature
-  of its own.
+  effects or nondeterminism; this one uses mostly print, Date and UUID. What construction facts add is in
+  construction.feature.
 
   Rule: A function with no side effect, no nondeterminism and nothing that can trap is pure
 

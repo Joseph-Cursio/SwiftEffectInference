@@ -58,6 +58,8 @@ final class EffectWorld {
 
     /// The file `Given the Swift file:` wrote, parsed.
     private(set) var file: SourceFileSyntax?
+    /// What `When construction facts are built from the file` built, or nil when it hasn't run.
+    private(set) var constructionFacts: ConstructionFacts?
     /// What the `When` step found, one answer for each function, closure or property, in the order of the
     /// file.
     private(set) var purity: (subject: Subject, answers: [PurityAnswer])?
@@ -72,10 +74,15 @@ final class EffectWorld {
         file = parsed
     }
 
-    /// `When the purity of every function is inferred`: a `PurityInferrer` with no construction facts asks about each
-    /// function the file declares, nested ones and protocol requirements included.
+    /// `When construction facts are built from the file`: the file stands for all of a package's sources.
+    func buildConstructionFacts() throws {
+        constructionFacts = ConstructionFacts.build(from: [try requireFile()])
+    }
+
+    /// `When the purity of every function is inferred`: a `PurityInferrer` asks about each function the file
+    /// declares, nested ones and protocol requirements included. It has the construction facts, if they were built.
     func inferPurity() throws {
-        let inferrer = PurityInferrer()
+        let inferrer = PurityInferrer(constructionFacts: constructionFacts ?? .empty)
         let answers = try Self.functions(in: requireFile()).map { function in
             PurityAnswer(
                 name: function.name.text,
@@ -87,10 +94,10 @@ final class EffectWorld {
         purity = (.function, answers)
     }
 
-    /// `When the purity of every closure is inferred`: a `PurityInferrer` with no construction facts asks about each
-    /// closure in the file, nested ones included.
+    /// `When the purity of every closure is inferred`: a `PurityInferrer` asks about each closure in the file,
+    /// nested ones included. It has the construction facts, if they were built.
     func inferClosurePurity() throws {
-        let inferrer = PurityInferrer()
+        let inferrer = PurityInferrer(constructionFacts: constructionFacts ?? .empty)
         let answers = try Self.closures(in: requireFile()).map { closure in
             PurityAnswer(
                 name: try Self.name(of: closure),
@@ -102,10 +109,11 @@ final class EffectWorld {
         purity = (.closure, answers)
     }
 
-    /// `When the purity of every property with accessors is inferred`: a `PurityInferrer` with no construction facts
-    /// asks about each computed or observed property and each subscript in the file, local ones included.
+    /// `When the purity of every property with accessors is inferred`: a `PurityInferrer` asks about each
+    /// computed or observed property and each subscript in the file, local ones included. It has the construction
+    /// facts, if they were built.
     func inferPropertyPurity() throws {
-        let inferrer = PurityInferrer()
+        let inferrer = PurityInferrer(constructionFacts: constructionFacts ?? .empty)
         let answers = try Self.accessors(in: requireFile()).map { accessor in
             PurityAnswer(
                 name: try Self.name(of: accessor),
@@ -122,6 +130,13 @@ final class EffectWorld {
             throw StepFailure("No Swift file yet: a scenario starts with \"Given the Swift file:\".")
         }
         return file
+    }
+
+    func requireConstructionFacts() throws -> ConstructionFacts {
+        guard let constructionFacts else {
+            throw StepFailure("No construction facts yet: \"construction facts are built from the file\" comes first.")
+        }
+        return constructionFacts
     }
 
     func requirePurity() throws -> (subject: Subject, answers: [PurityAnswer]) {
