@@ -1,6 +1,6 @@
 # Specs: living documentation
 
-What SwiftEffectInference does, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Each scenario gives some Swift code and says exactly what the library's public API answers about it.
+What SwiftEffectInference does, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Each scenario gives some Swift code and says exactly what the library's public API answers about it. Only `lattice.feature` gives no code, as it is about the effects themselves.
 
 **Status: executed by `swift test`.** Every scenario is a test case of the `EffectSpecs` target, run against the library through its public API, and CI runs them with the unit tests. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
 
@@ -19,13 +19,14 @@ Specs/
   README.md          this file
   STEPS.md           the step vocabulary: every phrase a feature may use, and what it does
   Features/
+    lattice.feature  Effect
     purity/          PurityInferrer
   EffectSpecs/       the EffectSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 
-So far: [purity/functions.feature](Features/purity/functions.feature), what `PurityInferrer` says about a function: when it is pure, pure but partial or refuted, which reason it gives, and in what order it looks. [purity/closures.feature](Features/purity/closures.feature), what it says about a closure: what counts as writing to a capture, and the effects Swift infers, when a closure throws or suspends without writing `throws` or `async`. [purity/markers.feature](Features/purity/markers.feature), which names count as side effects or nondeterminism, in what form, and when a `Date` that only names a type doesn't. [purity/accessors.feature](Features/purity/accessors.feature), what it says about a computed property or a subscript: what its getter may do, and which accessors refute it whatever they do. [purity/construction.feature](Features/purity/construction.feature), what `ConstructionFacts` adds: which code runs when a type is constructed, which calls count as constructing it, and which type a name is taken for.
+So far: [purity/functions.feature](Features/purity/functions.feature), what `PurityInferrer` says about a function: when it is pure, pure but partial or refuted, which reason it gives, and in what order it looks. [purity/closures.feature](Features/purity/closures.feature), what it says about a closure: what counts as writing to a capture, and the effects Swift infers, when a closure throws or suspends without writing `throws` or `async`. [purity/markers.feature](Features/purity/markers.feature), which names count as side effects or nondeterminism, in what form, and when a `Date` that only names a type doesn't. [purity/accessors.feature](Features/purity/accessors.feature), what it says about a computed property or a subscript: what its getter may do, and which accessors refute it whatever they do. [purity/construction.feature](Features/purity/construction.feature), what `ConstructionFacts` adds: which code runs when a type is constructed, which calls count as constructing it, and which type a name is taken for. [lattice.feature](Features/lattice.feature), the five effects `Effect` has, their order, and what several combine to.
 
-Planned, from a map of the whole library (see `docs/living-docs-review-2026-12.md`): the rest of `purity/closures.feature` (`mutatesCapturedState`, asked on its own), `annotations/` (both grammars of `EffectAnnotationParser`), `lattice.feature`, `call-sites/` (`CallSiteEffectInferrer`), `bodies/` (`BodyEffectInferrer`) and `symbol-table.feature`.
+Planned, from a map of the whole library (see `docs/living-docs-review-2026-12.md`): the rest of `purity/closures.feature` (`mutatesCapturedState`, asked on its own), `annotations/` (both grammars of `EffectAnnotationParser`), `call-sites/` (`CallSiteEffectInferrer`), `bodies/` (`BodyEffectInferrer`) and `symbol-table.feature`.
 
 The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin)'s, not Cucumber's: a package with no dependencies of its own, which only the `EffectSpecs` target uses, so a package that depends on this one never fetches it. It reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
 
