@@ -34,5 +34,5 @@ The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftG
 - A `Rule:` groups the scenarios that show one rule.
 - Tables list every function in the file, in the order of the file.
 - A comment above a scenario says where the docs say otherwise.
-- `@undecided` marks a scenario that states what happens today, which may not be what should happen: the docs and the code disagree, and its comment says how. It runs like any other.
-- `@wip` marks a scenario that isn't expected to pass yet. Its failure is recorded as a known issue, and once it passes the test fails at the scenario's line, saying to take the tag off.
+- `@undecided` marks a scenario that states what happens today, which may not be what should happen. Its comment says what the question is, and links its GitHub issue. It runs like any other.
+- `@wip` marks a scenario that isn't expected to pass yet, and its comment links its GitHub issue. Its failure is recorded as a known issue, and once it passes the test fails at the scenario's line, saying to take the tag off.
