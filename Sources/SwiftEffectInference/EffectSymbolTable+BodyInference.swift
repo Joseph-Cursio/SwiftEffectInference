@@ -110,39 +110,10 @@ extension EffectSymbolTable {
                 let cappedResult = BodyInference(
                     effect: result.effect, depth: cappedDepth, anchor: result.anchor
                 )
-                upwardInferredEffects[sig] = mergedInference(
-                    existing: upwardInferredEffects[sig],
-                    incoming: cappedResult
-                )
+                // Effects rise monotonically from pass to pass, and a long chain
+                // established earlier isn't shrunk by a later, shorter one.
+                upwardInferredEffects[sig] = upwardInferredEffects[sig]?.merged(with: cappedResult) ?? cappedResult
             }
         }
-    }
-
-    /// Combines the prior pass's inference with this pass's inference for a
-    /// single signature. Effect rises monotonically (lub of the two);
-    /// depth takes the max so a long chain established earlier isn't
-    /// shrunk by a subsequent shorter equivalent.
-    private func mergedInference(
-        existing: BodyInference?,
-        incoming: BodyInference
-    ) -> BodyInference {
-        guard let existing else { return incoming }
-        let mergedEffect = existing.effect.lub(incoming.effect)
-        let mergedDepth = max(existing.depth, incoming.depth)
-        // The anchor follows the *effect*, not the depth, because it is a claim
-        // about what justifies the value being reported. When one side's effect
-        // wins the lub outright, only that side's justification is in play; the
-        // loser's anchor describes a value nobody is reporting. On a tie the
-        // stronger anchor wins, matching `combine`: either justification alone
-        // supports the same value, so an annotation-backed one is available.
-        let mergedAnchor: BodyInference.Anchor
-        if incoming.effect.rank > existing.effect.rank {
-            mergedAnchor = incoming.anchor
-        } else if existing.effect.rank > incoming.effect.rank {
-            mergedAnchor = existing.anchor
-        } else {
-            mergedAnchor = BodyInference.Anchor.strongest(existing.anchor, incoming.anchor)
-        }
-        return BodyInference(effect: mergedEffect, depth: mergedDepth, anchor: mergedAnchor)
     }
 }

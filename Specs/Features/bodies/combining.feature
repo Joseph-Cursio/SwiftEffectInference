@@ -196,8 +196,6 @@ Feature: What a function's calls add up to
         | cancel   | nonIdempotent | declarations |
         | finish   | observational | declarations |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/85
-    @wip
     Scenario: Also when they are in the same file
       Given the Swift file:
         """swift

@@ -56,6 +56,35 @@ struct BodyEffectInferrerTests {
         #expect(inferred[sig("doWork")]?.depth == 1)
     }
 
+    @Test("functions with one signature share the lub of their bodies, in either order", arguments: [
+        ("saveRecord", "logSomething"),
+        ("logSomething", "saveRecord"),
+    ])
+    func sameSignatureTakesLub(first: String, second: String) {
+        let inferred = infer("""
+        struct Order { func finish() { \(first)() } }
+        struct Report { func finish() { \(second)() } }
+        """, resolving: [
+            "logSomething": BodyInference(effect: .observational, depth: 0, anchor: .declared),
+            "saveRecord": anchor(.nonIdempotent),
+        ])
+
+        #expect(inferred == [sig("finish"): BodyInference(effect: .nonIdempotent, depth: 1, anchor: .heuristic)])
+    }
+
+    @Test("a function and a closure binding with one signature share the lub, too")
+    func functionAndBindingTakeLub() {
+        let inferred = infer("""
+        struct Order { func finish() { saveRecord() } }
+        struct Report { let finish: () -> Void = { logSomething() } }
+        """, resolving: [
+            "logSomething": anchor(.observational),
+            "saveRecord": anchor(.nonIdempotent),
+        ])
+
+        #expect(inferred[sig("finish")]?.effect == .nonIdempotent)
+    }
+
     @Test("no resolvable callee yields no entry")
     func noResolvableCallees_yieldsNoEntry() {
         let inferred = infer("""
