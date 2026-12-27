@@ -279,13 +279,14 @@ public struct EffectSymbolTable: Sendable {
 
     /// The effect of the annotated declarations that could accept `callSite`, or `nil` when
     /// none could or when they disagree.
+    ///
+    /// A declaration whose signature was withdrawn still counts here. The call could reach it
+    /// like any other, so leaving it out would make the answer surer because authors disagree.
     private func effectFromDeclarationShapes(callSite: CallSiteShape) -> Effect? {
         guard let candidates = shapesByName[callSite.signature.name] else { return nil }
 
         var matched: Set<Effect> = []
-        for candidate in candidates
-        where entriesBySignature[candidate.shape.signature] != nil
-            && candidate.shape.accepts(callSite) {
+        for candidate in candidates where candidate.shape.accepts(callSite) {
             matched.insert(candidate.effect)
         }
 

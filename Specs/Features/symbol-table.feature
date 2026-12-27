@@ -374,8 +374,6 @@ Feature: Finding the function behind a call
         | pay(amount: 1)          | none          | none              |
         | pay(amount: 1, code: 2) | idempotent    | pay(amount:code:) |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/97
-    @wip
     Scenario: Functions whose authors disagree still count among those that fit
       Given the Swift file:
         """swift
