@@ -1,0 +1,12 @@
+diff --git a/Sources/SwiftEffectInference/CaptureMutationChecker.swift b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
+--- a/Sources/SwiftEffectInference/CaptureMutationChecker.swift
++++ b/Sources/SwiftEffectInference/CaptureMutationChecker.swift
+@@ -144,7 +144,7 @@
+     /// SIMD's `.&=`, `.|=` and `.^=` do assign, so a leading dot settles nothing. Neither does the name
+     /// of a package's own operator, which counts as an assignment when it ends in `=`.
+     private static let comparisons: Set<String> = [
+-        "==", "!=", "<=", ">=", "===", "!==", "~=", ".==", ".!=", ".<=", ".>="
++        "==", "!=", "<=", ">="
+     ]
+ 
+     /// `=`, and the compound forms (`+=`, `-=`, …) — all of which write to the left-hand side.

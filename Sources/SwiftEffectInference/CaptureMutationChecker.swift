@@ -139,12 +139,20 @@ final class CaptureMutationChecker: SourceAccurateSyntaxVisitor {
         return !digits.isEmpty && digits.allSatisfy(\.isNumber)
     }
 
+    /// The standard library's operators that end in `=` and only compare, SIMD's among them.
+    ///
+    /// SIMD's `.&=`, `.|=` and `.^=` do assign, so a leading dot settles nothing. Neither does the name
+    /// of a package's own operator, which counts as an assignment when it ends in `=`.
+    private static let comparisons: Set<String> = [
+        "==", "!=", "<=", ">=", "===", "!==", "~=", ".==", ".!=", ".<=", ".>="
+    ]
+
     /// `=`, and the compound forms (`+=`, `-=`, …) — all of which write to the left-hand side.
     func isAssignment(_ operatorExpr: ExprSyntax) -> Bool {
         if operatorExpr.is(AssignmentExprSyntax.self) { return true }
         guard let binary = operatorExpr.as(BinaryOperatorExprSyntax.self) else { return false }
         return binary.operator.text.hasSuffix("=")
-            && !["==", "!=", "<=", ">="].contains(binary.operator.text)
+            && !Self.comparisons.contains(binary.operator.text)
     }
 
     /// The base identifier a write ultimately goes through: `a` in `a`, `a.b`, `a[0].b`, `a?.b`, `a!.b`

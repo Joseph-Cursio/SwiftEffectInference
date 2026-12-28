@@ -59,6 +59,22 @@ Feature: Purity of a closure
         | unwrapped | refuted | writes to the captured `self`  |
         | both      | refuted | writes to the captured `first` |
 
+    Scenario: Comparing a capture isn't an assignment, though many comparisons end in =
+      Given the Swift file:
+        """swift
+        let same = items.filter { selected === $0 }
+        let others = items.filter { selected !== $0 }
+        let accepted = codes.filter { range ~= $0 }
+        let added = items.map { total += $0 }
+        """
+      When the purity of every closure is inferred
+      Then the verdicts are:
+        | closure  | verdict | reason                         |
+        | same     | pure    |                                |
+        | others   | pure    |                                |
+        | accepted | pure    |                                |
+        | added    | refuted | writes to the captured `total` |
+
     Scenario: A capture passed inout
       Given the Swift file:
         """swift
