@@ -38,7 +38,7 @@ These look like gaps in the code rather than in the docs. Each was checked by ru
 - **A reason that changes from run to run.** With both Hummingbird and Vapor imported, the reason for `parameters.get` names one of them at random. (#83)
 - **Names on no list are judged pure**, `debugPrint`, `shuffle()`, `SystemRandomNumberGenerator` and `ProcessInfo` among them, though the marker sets err toward flagging. The module knows several of them already, but only as names that keep a `Date` written as a type refuting (`DateInertnessChecker+Vocabulary.swift`). Found while writing markers.feature, which has them as `@wip` rows. (#70)
 - **`ClockDeterminismRefuter` misses clock reads that `PurityInferrer` refutes**, such as `.now` without its type and `timeIntervalSinceNow`, though its doc says that a missed read is the unsound direction. Spec: clock-determinism.feature, tagged `@wip`. (#106)
-- **`Task.sleep(for:clock: .continuous)` counts as a sleep on an injected clock.** The doc of `NondeterminismSources` says that a call which is given its clock is reproducible, but `.continuous` and `.suspending` are the system's own. Spec: clock-determinism.feature, tagged `@wip`. (#107)
+- **`Task.sleep(for:clock: .continuous)` counts as a sleep on an injected clock.** The doc of `NondeterminismSources` says that a call which is given its clock is reproducible, but `.continuous` and `.suspending` are the system's own. (#107) **Fixed:** a sleep on either is now a source, with or without the clock's type in front. Spec: clock-determinism.feature.
 
 ## Where the docs overstate or are out of date
 

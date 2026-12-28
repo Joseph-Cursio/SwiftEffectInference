@@ -38,7 +38,8 @@ public struct NondeterminismSource: Sendable, Equatable {
         case clockAcquisition
 
         /// Suspends for a duration measured on a clock nobody supplied:
-        /// `Task.sleep(for:)`, `Task.sleep(nanoseconds:)`.
+        /// `Task.sleep(for:)`, `Task.sleep(nanoseconds:)`,
+        /// `Task.sleep(for:clock: .continuous)`.
         case timedSuspension
 
         /// Draws from the system RNG: `arc4random()`, `.random(in:)`,
@@ -95,7 +96,8 @@ public struct NondeterminismSource: Sendable, Equatable {
 ///   initializer names a fixed reference point and is not.
 /// - `.random(in:using:)` and `Task.sleep(for:tolerance:clock:)` take the source
 ///   of unpredictability as an argument, so they are reproducible and are not
-///   sources. Their un-injected siblings are.
+///   sources. Their un-injected siblings are, and so is a sleep whose `clock:` is
+///   `.continuous` or `.suspending`, which are the host's own.
 /// - `Date` in a type annotation is not an expression and is never a source.
 /// - A name is the same source behind its module, or with `.init` or `.self` written out:
 ///   `Swift.ContinuousClock()`, `Date.init()`, `Foundation.Locale.current`. Behind any other base it
@@ -110,6 +112,11 @@ public enum NondeterminismSources {
     /// the injection seam and is not visible here.
     static let ambientClockTypes: Set<String> = [
         "ContinuousClock", "SuspendingClock"
+    ]
+
+    /// The static members of `Clock` that give one of the `ambientClockTypes`.
+    private static let hostClockMembers: Set<String> = [
+        "continuous", "suspending"
     ]
 
 /// Monotonic clock functions with no injected form — no argument makes
@@ -251,10 +258,21 @@ public enum NondeterminismSources {
         }
     }
 
-    /// `Task.sleep(for:tolerance:clock:)` sleeps on the clock it was handed.
-    /// `Task.sleep(for:)` and `Task.sleep(nanoseconds:)` fall back to the host's.
+    /// `Task.sleep(for:tolerance:clock:)` sleeps on the clock it was handed, unless that is one
+    /// of the host's own. `Task.sleep(for:)` and `Task.sleep(nanoseconds:)` fall back to the host's.
     static func sleepsOnSuppliedClock(_ call: FunctionCallExprSyntax) -> Bool {
-        call.arguments.contains { $0.label?.unquotedName == "clock" }
+        call.arguments.contains { $0.label?.unquotedName == "clock" && !isHostClockMember($0.expression) }
+    }
+
+    /// Whether `expression` is `.continuous` or `.suspending`, with or without its type in front:
+    /// `ContinuousClock.continuous`, `Swift.SuspendingClock.suspending`. Behind another base the
+    /// name is someone's own clock, as in `clocks.continuous`. `ContinuousClock()` is not asked
+    /// about, as the construction is a source by itself.
+    private static func isHostClockMember(_ expression: ExprSyntax) -> Bool {
+        guard let member = expression.as(MemberAccessExprSyntax.self),
+              hostClockMembers.contains(member.declName.baseName.unquotedName) else { return false }
+        guard let base = member.base else { return true }
+        return LibraryName.named(by: base).map(ambientClockTypes.contains) ?? false
     }
 
     /// `Int.random(in: r, using: &rng)` is reproducible from a seed — the

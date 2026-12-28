@@ -30,6 +30,24 @@ Feature: Clocks a function reads on its own
         | measured | ContinuousClock()           |
         | pause    | Task.sleep                  |
 
+    Scenario Outline: A sleep on <clock>
+      It is the system's clock, though it is passed as an argument.
+
+      Given the Swift file:
+        """swift
+        func pause() async throws { try await Task.sleep(for: .seconds(1), clock: <clock>) }
+        """
+      When clock reads are looked for in every function
+      Then the clock reads are:
+        | function | reads      |
+        | pause    | Task.sleep |
+
+      Examples:
+        | clock                      |
+        | .continuous                |
+        | .suspending                |
+        | ContinuousClock.continuous |
+
     Scenario: A clock or a date that was passed in isn't one
       Neither is a date with a fixed start, nor Date as a type.
 
@@ -220,21 +238,3 @@ Feature: Clocks a function reads on its own
         | timeIntervalSinceNow                | func f(_ date: Date) -> Double { date.timeIntervalSinceNow }                |
         | isDateInToday                       | func f(_ date: Date, _ days: Calendar) -> Bool { days.isDateInToday(date) } |
         | Date.timeIntervalSinceReferenceDate | func f() -> Double { Date.timeIntervalSinceReferenceDate }                  |
-
-    # .continuous and .suspending are the system's clocks, though they are passed as an argument:
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/107
-    @wip
-    Scenario Outline: A sleep on <clock>
-      Given the Swift file:
-        """swift
-        func pause() async throws { try await Task.sleep(for: .seconds(1), clock: <clock>) }
-        """
-      When clock reads are looked for in every function
-      Then the clock reads are:
-        | function | reads      |
-        | pause    | Task.sleep |
-
-      Examples:
-        | clock       |
-        | .continuous |
-        | .suspending |

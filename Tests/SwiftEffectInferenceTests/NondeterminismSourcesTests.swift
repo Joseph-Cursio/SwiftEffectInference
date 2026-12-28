@@ -47,6 +47,13 @@ struct NondeterminismSourcesTests {
         ("let ticks = mach_absolute_time()", .monotonicClock, "mach_absolute_time()"),
         ("let stamp = DispatchTime.now()", .monotonicClock, "DispatchTime.now"),
         ("try await Task.sleep(for: .seconds(1))", .timedSuspension, "Task.sleep"),
+        // The system's own clocks, though each is passed as an argument.
+        ("try await Task.sleep(for: .seconds(1), clock: .continuous)", .timedSuspension, "Task.sleep"),
+        ("try await Task.sleep(for: .seconds(1), tolerance: nil, clock: .suspending)", .timedSuspension, "Task.sleep"),
+        ("try await Task.sleep(until: deadline, clock: .continuous)", .timedSuspension, "Task.sleep"),
+        ("try await Task.sleep(until: deadline, clock: ContinuousClock.continuous)", .timedSuspension, "Task.sleep"),
+        // A clock made for the sleep is a source by itself, and only that one is given.
+        ("try await Task.sleep(for: .seconds(1), clock: ContinuousClock())", .clockAcquisition, "ContinuousClock()"),
     ])
     func timeSources(source: String, kind: NondeterminismSource.Kind, marker: String) {
         let found = firstSource(in: source)
@@ -95,14 +102,22 @@ struct NondeterminismSourcesTests {
     }
 
     /// The injection seams. Each of these is the reproducible spelling of a
-    /// source above, and the classifier has to tell them apart on the argument
-    /// label alone — this is what a bare token scan cannot do, and the reason
-    /// this type exists next to `PurityInferrer` rather than inside it.
+    /// source above, and the classifier has to tell them apart by the argument's
+    /// label, and for a `clock:` also by whether the clock is the system's. A bare
+    /// token scan cannot do this, which is the reason this type exists next to
+    /// `PurityInferrer` rather than inside it.
     @Test("a supplied source of unpredictability is not a source", arguments: [
         "let value = Int.random(in: 0..<10, using: &generator)",
         "let value = values.shuffled(using: &generator)",
         "let value = values.randomElement(using: &generator)",
         "try await Task.sleep(for: .seconds(1), tolerance: nil, clock: clock)",
+        "try await Task.sleep(for: .seconds(1), clock: self.clock)",
+        // Someone's own clock, whatever it is called.
+        "try await Task.sleep(for: .seconds(1), clock: clocks.continuous)",
+        "try await Task.sleep(for: .seconds(1), clock: TestClock.suspending)",
+        "try await Task.sleep(for: .seconds(1), clock: .immediate)",
+        // The label counts, not the name: this duration is the package's own.
+        "try await Task.sleep(for: .continuous, clock: clock)",
     ])
     func injectedForms_areNotSources(source: String) {
         #expect(firstSource(in: source) == nil)

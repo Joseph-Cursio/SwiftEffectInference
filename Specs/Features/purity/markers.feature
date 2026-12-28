@@ -313,19 +313,21 @@ Feature: What counts as a side effect or as nondeterminism
         | Locale.current                        | the ambient environment | Locale.current         |
         | TimeZone.current                      | the ambient environment | TimeZone.current       |
 
-    Scenario: A sleep refutes unless it is given its clock
+    Scenario: A sleep refutes unless its clock was passed in
       A function that awaits is async, which refutes it first, so a sleep is the reason only inside a Task.
 
       Given the Swift file:
         """swift
         func wait() { Task { try await Task.sleep(for: .seconds(1)) } }
         func waitOn(_ clock: TestClock) { Task { try await Task.sleep(for: .seconds(1), clock: clock) } }
+        func waitOnSystem() { Task { try await Task.sleep(for: .seconds(1), clock: .continuous) } }
         """
       When the purity of every function is inferred
       Then the verdicts are:
-        | function | verdict | reason                                              |
-        | wait     | refuted | reads an uninjected clock to sleep on: `Task.sleep` |
-        | waitOn   | pure    |                                                     |
+        | function     | verdict | reason                                              |
+        | wait         | refuted | reads an uninjected clock to sleep on: `Task.sleep` |
+        | waitOn       | pure    |                                                     |
+        | waitOnSystem | refuted | reads an uninjected clock to sleep on: `Task.sleep` |
 
     Scenario: An instant or a zone made from its arguments is no reading
       Given the Swift file:
