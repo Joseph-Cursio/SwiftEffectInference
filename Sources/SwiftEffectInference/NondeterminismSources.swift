@@ -83,6 +83,9 @@ public struct NondeterminismSource: Sendable, Equatable {
 /// AST-precise counterpart its token scan approximates; the precise form now
 /// lives here and the visitor consumes it.
 ///
+/// The clock refuter alone also asks `UnspelledClockReads`. Its reads are kept out of
+/// here so that the lint rules don't report more than they mean to.
+///
 /// ## Expression-shaped and argument-aware, unlike `PurityInferrer`'s token scan
 ///
 /// `PurityInferrer` matches bare identifier tokens and deliberately over-refutes:
