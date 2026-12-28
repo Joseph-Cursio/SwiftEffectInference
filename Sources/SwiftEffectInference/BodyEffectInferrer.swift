@@ -206,6 +206,7 @@ final class UnannotatedFunctionCollector: UnannotatedDeclCollector {
 /// those boundaries are in a different retry context and do not propagate
 /// their effects to the enclosing function. `Task.init { }`,
 /// `Task<Void, Never> { }` and `Task.immediate { }` are spellings of `Task { }`.
+/// `EscapingClosurePolicy` has the list.
 public enum BodyEffectInferrer {
 
     /// Computes upward-inferred effects for every un-annotated function in
@@ -329,7 +330,7 @@ public enum BodyEffectInferrer {
         // Don't recurse into nested function declarations — they are their
         // own inference sites.
         if syntax.is(FunctionDeclSyntax.self) { return }
-        if let closure = syntax.as(ClosureExprSyntax.self), isEscapingClosure(closure) {
+        if let closure = syntax.as(ClosureExprSyntax.self), EscapingClosurePolicy.isEscaping(closure) {
             return
         }
         if let call = syntax.as(FunctionCallExprSyntax.self),
@@ -340,44 +341,4 @@ public enum BodyEffectInferrer {
             collect(in: child, resolve: resolve, accumulator: &accumulator)
         }
     }
-
-    static func isEscapingClosure(_ closure: ClosureExprSyntax) -> Bool {
-        var node = Syntax(closure).parent
-        while let current = node {
-            if let call = current.as(FunctionCallExprSyntax.self) {
-                return startsTask(call.calledExpression)
-            }
-            node = current.parent
-        }
-        return false
-    }
-
-    /// Whether a call of `callee` runs its closure in a task of its own:
-    /// `Task { }`, or one of its other spellings, such as `Task.init { }` and
-    /// `Task<Void, Never> { }`.
-    private static func startsTask(_ callee: ExprSyntax) -> Bool {
-        let called = withoutGenericArguments(callee)
-        guard let name = called.referenceBaseName else { return false }
-        if escapingCalleeNames.contains(name) { return true }
-        guard taskMemberNames.contains(name),
-              let base = called.as(MemberAccessExprSyntax.self)?.base else { return false }
-        return withoutGenericArguments(base).referenceBaseName == "Task"
-    }
-
-    private static func withoutGenericArguments(_ expression: ExprSyntax) -> ExprSyntax {
-        expression.as(GenericSpecializationExprSyntax.self)?.expression ?? expression
-    }
-
-    /// Members of `Task` that start one, with names that say little without it.
-    private static let taskMemberNames: Set<String> = ["init", "immediate", "immediateDetached"]
-
-    private static let escapingCalleeNames: Set<String> = [
-        "Task",
-        "detached",
-        "withTaskGroup",
-        "withThrowingTaskGroup",
-        "withDiscardingTaskGroup",
-        "withThrowingDiscardingTaskGroup",
-        "task",
-    ]
 }

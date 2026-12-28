@@ -1,6 +1,6 @@
 import SwiftSyntax
 
-package extension VariableDeclSyntax {
+public extension VariableDeclSyntax {
     /// Returns the initialiser closure for a single-binding decl whose
     /// initialiser is a closure literal. Returns `nil` when:
     /// - the decl has more than one binding (`let a = {}, b = {}`)
