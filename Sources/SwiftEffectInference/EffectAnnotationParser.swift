@@ -310,25 +310,6 @@ public struct EffectAnnotationParser: Sendable {
         type.as(IdentifierTypeSyntax.self)?.name.text
     }
 
-    /// Extracts the `by:` labelled string-literal argument from an attribute,
-    /// if present. Empty-string arguments normalise to nil so
-    /// `@ExternallyIdempotent(by: "")` behaves identically to the
-    /// label-omitting `@ExternallyIdempotent` form.
-    private static func extractByLabel(from attr: AttributeSyntax) -> String? {
-        guard case .argumentList(let args) = attr.arguments else { return nil }
-        for arg in args {
-            guard arg.label?.text == "by",
-                  let strLit = arg.expression.as(StringLiteralExprSyntax.self),
-                  strLit.segments.count == 1,
-                  let segment = strLit.segments.first?.as(StringSegmentSyntax.self) else {
-                continue
-            }
-            let text = segment.content.text
-            return text.isEmpty ? nil : text
-        }
-        return nil
-    }
-
     static func docCommentLines(from trivia: Trivia) -> [String] {
         trivia.compactMap { piece -> String? in
             switch piece {
@@ -382,16 +363,5 @@ public struct EffectAnnotationParser: Sendable {
         default:
             return nil
         }
-    }
-
-    /// Extracts a `(by: paramName)` qualifier if present. Tolerates whitespace
-    /// variants. Returns `nil` when the qualifier is absent or malformed.
-    static func extractByQualifier(from text: Substring) -> String? {
-        guard text.first == "(" else { return nil }
-        let inside = text.dropFirst().trimmingLeadingWhitespace()
-        guard inside.hasPrefix("by:") else { return nil }
-        let afterBy = inside.dropFirst(3).trimmingLeadingWhitespace()
-        let ident = afterBy.firstIdentifier()
-        return ident.isEmpty ? nil : String(ident)
     }
 }

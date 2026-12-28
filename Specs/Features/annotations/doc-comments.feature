@@ -145,8 +145,7 @@ Feature: Declaring an effect in a doc comment
         | unlabelled  | externallyIdempotent            |
         | save        | idempotent                      |
 
-    # SwiftIdempotency's docs write it like this: https://github.com/Joseph-Cursio/SwiftEffectInference/issues/77
-    @wip
+    # SwiftIdempotency's docs write it like this.
     Scenario: With the name in quotes, as the attribute has it
       Given the Swift file:
         """swift

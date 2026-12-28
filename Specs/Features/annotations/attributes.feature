@@ -147,8 +147,6 @@ Feature: Declaring an effect with an attribute
         | charge      | none   |
         | refund      | none   |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/77
-    @wip
     Scenario: The same key, in quotes in both
       Given the Swift file:
         """swift
