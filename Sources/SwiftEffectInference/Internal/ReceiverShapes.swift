@@ -17,35 +17,45 @@ public enum ResolvedReceiverType: Equatable, Sendable {
     case named(String)
 
     /// The receiver's type cannot be determined from syntax alone.
-    /// Typical causes: chained access (`x.y.z.w()`), generic-parameter
-    /// receivers, return-type-inferred receivers, computed properties
-    /// without explicit type annotation.
+    /// Typical causes: the result of a function, a type declared in another
+    /// file, a closure's parameter without a type.
     case unresolved
 }
 
 /// Phase-2 second-slice receiver-type resolver.
 ///
 /// Given a method call `receiver.method(...)`, attempts to identify the
-/// `receiver`'s declared type name using **source-local evidence only**.
-/// Resolution sources, in precedence order:
+/// `receiver`'s type name using **source-local evidence only**:
 ///
-/// 1. **Literal shape.** `[1, 2].append(...)` — receiver is an Array literal.
-/// 2. **Constructor call.** `Queue().enqueue(...)` — receiver is a
-///    direct constructor invocation with a type-name callee.
-/// 3. **`self.<name>` member access.** Walks to the enclosing type decl
-///    and reads the stored property's type annotation.
-/// 4. **Bare-identifier receiver.** Walks the parent chain looking for:
-///    - a matching function / initializer parameter's type annotation;
-///    - a matching local `let`/`var` binding earlier in the enclosing
-///      block (its type annotation, or if untyped its initializer shape);
-///    - a matching stored property of the enclosing type decl.
-/// 5. **Anything else** → `.unresolved`.
+/// - **The value itself**: a literal, or a constructor call such as `Queue()`,
+///   `[Int]()` or `Set<String>.init()`.
+/// - **A name**: the nearest parameter, local variable or property of an enclosing
+///   type that declares it, by its type annotation or else its first value. That
+///   value is looked at the same way, so a copy has the type of what it copies.
+/// - **A part of another value**: a dictionary's or array's element, a property of
+///   a type in the same file, or what an optional wraps.
+/// - **The value that `reduce(into:)` fills**, by the call's first argument.
+/// - **Anything else** → `.unresolved`.
 ///
-/// The resolver never guesses. When any resolution source produces an
-/// ambiguous result (chained expression, generic parameter type, member
-/// access on a computed property), `.unresolved` is returned and the
-/// bare-name heuristic proceeds unchanged. This is round-5 baseline
-/// behaviour, so the resolver cannot regress existing tests.
+/// The resolver never guesses: when the file doesn't say what the type is, or its
+/// declarations of that name disagree, the result is `.unresolved` and the
+/// bare-name heuristic proceeds unchanged.
+///
+/// ## What others see
+///
+/// A value that others see a change to is `.unresolved` too, whatever its type:
+/// what is done to it outlives the call, so the name still counts. That is
+///
+/// - an `inout` parameter, and a closure's parameter without a type, which can be one,
+/// - a file's own variable,
+/// - a property of a class, actor or protocol type, unless the function has made
+///   the object itself, as in `let report = Report()`,
+/// - a struct's property that is stored elsewhere, by a wrapper such as `@Binding`
+///   or a `nonmutating set`,
+/// - a part of any of these, or of something that the file doesn't say enough about.
+///
+/// A copy is the function's own. So are the properties of the type that the
+/// function is in, even if that is a class, and what a function around it declares.
 ///
 /// ## Shadowing
 ///
@@ -77,270 +87,17 @@ public enum ReceiverShapes {
         _ expr: ExprSyntax,
         localTypes: Set<String> = []
     ) -> ResolvedReceiverType {
-        // Layers 1 & 2: literal shapes (`[...]`, `[:]`, `"..."`, `nil`) and
-        // constructor calls (`Queue()`, `Array<Int>()`, `UUID()`).
-        if let shape = literalOrConstructorShape(expr, localTypes: localTypes) {
-            return shape
-        }
+        switch ReceiverTypeFinder().receiverType(of: expr) {
+        case .collection(let name, _):
+            // The caller may have recorded the type as it was declared, backticks and all.
+            let isShadowed = localTypes.contains(name) || localTypes.contains("`\(name)`")
+            return isShadowed ? .named(name) : .stdlibCollection(name)
 
-        // Layer 3: `self.<name>` member access. Look up the stored property
-        // on the enclosing type.
-        if let member = expr.as(MemberAccessExprSyntax.self),
-           let baseRef = member.base?.as(DeclReferenceExprSyntax.self),
-           baseRef.baseName.text == "self" {
-            let propertyName = member.declName.baseName.calleeName
-            if let typeSyntax = storedPropertyType(named: propertyName, around: Syntax(expr)) {
-                return classifyTypeSyntax(typeSyntax, localTypes: localTypes)
-            }
-            return .unresolved
-        }
-
-        // Layer 4: bare identifier — walk for param / local / self-property.
-        if let ref = expr.as(DeclReferenceExprSyntax.self) {
-            let name = ref.baseName.calleeName
-            if let result = resolveIdentifier(name, from: Syntax(expr), localTypes: localTypes) {
-                return result
-            }
-            return .unresolved
-        }
-
-        return .unresolved
-    }
-
-    // MARK: - Constructor detection
-
-    /// Returns the type-name for constructor-shaped call expressions.
-    /// `Queue()` → `"Queue"`, `Array<Int>()` → `"Array"`, `UUID()` → `"UUID"`.
-    /// Returns nil for non-constructor calls (e.g. `foo.bar()`, `doThing()`).
-    private static func constructorTypeName(of call: FunctionCallExprSyntax) -> String? {
-        // `TypeName()` — direct identifier callee, type names start uppercase.
-        if let ref = call.calledExpression.as(DeclReferenceExprSyntax.self) {
-            return uppercaseTypeName(of: ref)
-        }
-        // `TypeName<Generics>()` — generic-specialization wraps an identifier.
-        if let gen = call.calledExpression.as(GenericSpecializationExprSyntax.self),
-           let ref = gen.expression.as(DeclReferenceExprSyntax.self) {
-            return uppercaseTypeName(of: ref)
-        }
-        return nil
-    }
-
-    /// The reference's base name when it looks like a type name (starts with
-    /// an uppercase letter), else `nil`. The uppercase test is the only
-    /// signal available to tell a constructor call (`Queue()`) from a
-    /// free-function call (`doThing()`) without type resolution.
-    private static func uppercaseTypeName(of ref: DeclReferenceExprSyntax) -> String? {
-        let name = ref.baseName.calleeName
-        return name.first?.isUppercase == true ? name : nil
-    }
-
-    // MARK: - Identifier resolution (parameter / local binding / stored property)
-
-    /// Walks up the parent chain from `startNode` looking for the first
-    /// declaration of `name`. Returns `nil` when no declaration is found
-    /// along the lexical path.
-    private static func resolveIdentifier(
-        _ name: String,
-        from startNode: Syntax,
-        localTypes: Set<String>
-    ) -> ResolvedReceiverType? {
-        let usagePosition = startNode.position
-        var current: Syntax? = startNode.parent
-
-        while let node = current {
-            // Function / initializer parameters.
-            if let funcDecl = node.as(FunctionDeclSyntax.self),
-               let param = parameter(named: name, in: funcDecl.parameterList) {
-                return classifyTypeSyntax(param.type, localTypes: localTypes)
-            }
-            if let initz = node.as(InitializerDeclSyntax.self),
-               let param = parameter(named: name, in: initz.parameterList) {
-                return classifyTypeSyntax(param.type, localTypes: localTypes)
-            }
-
-            // Local bindings inside an enclosing code block.
-            if let block = node.as(CodeBlockSyntax.self),
-               let result = localBinding(
-                   named: name,
-                   in: block.statements,
-                   before: usagePosition,
-                   localTypes: localTypes
-               ) {
-                return result
-            }
-
-            // Local bindings inside an enclosing closure body. Closure
-            // bodies hold `CodeBlockItemListSyntax` directly — there's no
-            // `CodeBlockSyntax` wrapper, so the `.as(CodeBlockSyntax.self)`
-            // check above doesn't hit.
-            if let closure = node.as(ClosureExprSyntax.self),
-               let result = localBinding(
-                   named: name,
-                   in: closure.statements,
-                   before: usagePosition,
-                   localTypes: localTypes
-               ) {
-                return result
-            }
-
-            // Stored properties of enclosing type decls.
-            if let members = memberBlockMembers(of: node),
-               let typeSyntax = storedPropertyType(named: name, in: members) {
-                return classifyTypeSyntax(typeSyntax, localTypes: localTypes)
-            }
-
-            current = node.parent
-        }
-        return nil
-    }
-
-    private static func parameter(
-        named name: String,
-        in parameters: FunctionParameterListSyntax
-    ) -> FunctionParameterSyntax? {
-        for param in parameters {
-            let localName = param.secondName?.calleeName ?? param.firstName.calleeName
-            if localName == name { return param }
-        }
-        return nil
-    }
-
-    /// Looks through `statements` for a `let` / `var` binding of `name`
-    /// that appears lexically before the usage site. Returns a resolution
-    /// derived from the binding's type annotation (preferred) or its
-    /// initializer expression (fallback).
-    private static func localBinding(
-        named name: String,
-        in statements: CodeBlockItemListSyntax,
-        before position: AbsolutePosition,
-        localTypes: Set<String>
-    ) -> ResolvedReceiverType? {
-        for statement in statements {
-            // Only consider statements that start before the usage site.
-            if statement.position.utf8Offset >= position.utf8Offset { break }
-            guard let varDecl = statement.item.as(VariableDeclSyntax.self) else { continue }
-            for binding in varDecl.bindings {
-                guard binding.boundName == name else { continue }
-                // Typed binding: the annotation is authoritative.
-                if let annotation = binding.typeAnnotation {
-                    return classifyTypeSyntax(annotation.type, localTypes: localTypes)
-                }
-                // Untyped binding: classify the initializer's surface shape.
-                if let initExpr = binding.initializer?.value {
-                    if let shape = literalOrConstructorShape(initExpr, localTypes: localTypes) {
-                        return shape
-                    }
-                }
-                // Binding found but unresolvable — `.unresolved`, don't keep
-                // searching (the binding shadows any outer declaration).
-                return .unresolved
-            }
-        }
-        return nil
-    }
-
-    /// Classifies an expression at face value by its literal or constructor
-    /// surface shape. Array/dictionary/string/nil literals and constructor
-    /// calls resolve directly; anything else returns `nil` — this layer
-    /// deliberately doesn't chase further. Shared by `resolve` (layers 1 & 2,
-    /// where the expression is the receiver) and `localBinding` (where it's
-    /// an untyped binding's initializer).
-    private static func literalOrConstructorShape(
-        _ expr: ExprSyntax,
-        localTypes: Set<String>
-    ) -> ResolvedReceiverType? {
-        if expr.is(ArrayExprSyntax.self) { return classifyTypeName("Array", localTypes: localTypes) }
-        if expr.is(DictionaryExprSyntax.self) { return classifyTypeName("Dictionary", localTypes: localTypes) }
-        if expr.is(StringLiteralExprSyntax.self) { return classifyTypeName("String", localTypes: localTypes) }
-        if expr.is(NilLiteralExprSyntax.self) { return classifyTypeName("Optional", localTypes: localTypes) }
-        if let call = expr.as(FunctionCallExprSyntax.self),
-           let typeName = constructorTypeName(of: call) {
-            return classifyTypeName(typeName, localTypes: localTypes)
-        }
-        return nil
-    }
-
-    // MARK: - Stored-property lookup
-
-    private static func storedPropertyType(
-        named name: String,
-        around startNode: Syntax
-    ) -> TypeSyntax? {
-        var current: Syntax? = startNode.parent
-        while let node = current {
-            if let members = memberBlockMembers(of: node),
-               let typeSyntax = storedPropertyType(named: name, in: members) {
-                return typeSyntax
-            }
-            current = node.parent
-        }
-        return nil
-    }
-
-    /// Returns the member list for the four type-declaration kinds that can
-    /// hold stored properties — `class`, `struct`, `actor`, `extension` —
-    /// or `nil` for any other node. `enum` is deliberately excluded: it has
-    /// a `memberBlock` but no stored properties to resolve a receiver against.
-    private static func memberBlockMembers(of node: Syntax) -> MemberBlockItemListSyntax? {
-        if let cls = node.as(ClassDeclSyntax.self) { return cls.memberBlock.members }
-        if let str = node.as(StructDeclSyntax.self) { return str.memberBlock.members }
-        if let act = node.as(ActorDeclSyntax.self) { return act.memberBlock.members }
-        if let ext = node.as(ExtensionDeclSyntax.self) { return ext.memberBlock.members }
-        return nil
-    }
-
-    private static func storedPropertyType(
-        named name: String,
-        in members: MemberBlockItemListSyntax
-    ) -> TypeSyntax? {
-        for member in members {
-            guard let varDecl = member.decl.as(VariableDeclSyntax.self) else { continue }
-            for binding in varDecl.bindings {
-                guard binding.boundName == name,
-                      let typeAnnotation = binding.typeAnnotation else { continue }
-                return typeAnnotation.type
-            }
-        }
-        return nil
-    }
-
-    // MARK: - Type-syntax classification
-
-    private static func classifyTypeSyntax(
-        _ type: TypeSyntax,
-        localTypes: Set<String>
-    ) -> ResolvedReceiverType {
-        if type.is(ArrayTypeSyntax.self) {
-            return classifyTypeName("Array", localTypes: localTypes)
-        }
-        if type.is(DictionaryTypeSyntax.self) {
-            return classifyTypeName("Dictionary", localTypes: localTypes)
-        }
-        if type.is(OptionalTypeSyntax.self) {
-            return classifyTypeName("Optional", localTypes: localTypes)
-        }
-        if let ident = type.as(IdentifierTypeSyntax.self) {
-            return classifyTypeName(ident.name.calleeName, localTypes: localTypes)
-        }
-        // MemberTypeSyntax, TupleTypeSyntax, SomeOrAnyTypeSyntax, etc.
-        return .unresolved
-    }
-
-    private static func classifyTypeName(
-        _ name: String,
-        localTypes: Set<String>
-    ) -> ResolvedReceiverType {
-        // The caller may have recorded the type as it was declared, backticks and all.
-        if localTypes.contains(name) || localTypes.contains("`\(name)`") {
+        case .named(let name):
             return .named(name)
-        }
-        if stdlibCollectionNames.contains(name) {
-            return .stdlibCollection(name)
-        }
-        return .named(name)
-    }
 
-    private static let stdlibCollectionNames: Set<String> = [
-        "Array", "Set", "Dictionary", "String", "Optional"
-    ]
+        case .unknown:
+            return .unresolved
+        }
+    }
 }

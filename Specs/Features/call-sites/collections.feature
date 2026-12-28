@@ -132,45 +132,163 @@ Feature: Calls on the standard library's collections
         | items.append | nonIdempotent |
         | items.append | none          |
 
-  Rule: Known gaps, where a collection isn't recognised
-
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/65
-    @wip
-    Scenario Outline: Not recognised: <collection>
+    Scenario: What a variable without an annotation is made from
       Given the Swift file:
         """swift
         struct Index {
-            var tags = ["x"]
-            func fill(list: [Int]) {
-                var groups: [String: [Int]] = [:]
-                <code>
+            var tags = Set<String>()
+            func fill(list: [Int], ages: [String: [Int]]) {
+                tags.insert("a")
+                var short = [Int]()
+                short.append(1)
+                var copy = list
+                copy.append(1)
+                var found = ages["a"] ?? []
+                found.append(1)
+                var more = list + [1]
+                more.append(1)
+                let context = store.context
+                context.insert(1)
+                var loaded = load()
+                loaded.append(1)
             }
         }
         """
       When the effect of every call is inferred
       Then the calls are:
-        | call   | effect |
-        | <call> | none   |
+        | call           | effect        |
+        | Set<String>    | none          |
+        | tags.insert    | none          |
+        | [Int]          | none          |
+        | short.append   | none          |
+        | copy.append    | none          |
+        | found.append   | none          |
+        | more.append    | none          |
+        | context.insert | nonIdempotent |
+        | load           | none          |
+        | loaded.append  | nonIdempotent |
 
-      Examples:
-        | collection                    | code                               | call                            |
-        | a value in a dictionary       | groups["a", default: []].append(1) | groups["a", default: []].append |
-        | a copy of another variable    | var copy = list; copy.append(1)    | copy.append                     |
-        | a property with no annotation | tags.append("y")                   | tags.append                     |
-        | a member of another value     | report.lines.append(1)             | report.lines.append             |
-
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/65
-    @wip
-    Scenario: Not recognised: an array made with the short form of its type
+    Scenario: A part of another value
+      A property is found if its type is declared in the same file.
       Given the Swift file:
         """swift
-        func fill() {
-            var list = [Int]()
-            list.append(1)
+        struct Report {
+            var lines: [String] = []
+            var queue: Queue
+        }
+
+        func fill(archive: Archive) {
+            var groups: [String: [Int]] = [:]
+            groups["a", default: []].append(1)
+            groups["a"]?.append(1)
+            var report = Report()
+            report.lines.append("x")
+            report.queue.append("x")
+            archive.lines.append("x")
         }
         """
       When the effect of every call is inferred
       Then the calls are:
-        | call        | effect |
-        | [Int]       | none   |
-        | list.append | none   |
+        | call                            | effect        |
+        | groups["a", default: []].append | none          |
+        | groups["a"]?.append             | none          |
+        | Report                          | none          |
+        | report.lines.append             | none          |
+        | report.queue.append             | nonIdempotent |
+        | archive.lines.append            | nonIdempotent |
+
+    Scenario: The value that reduce fills
+      Given the Swift file:
+        """swift
+        func collect(names: [String]) {
+            names.reduce(into: []) { $0.append($1) }
+            names.reduce(into: Set<String>()) { found, name in found.insert(name) }
+            lock.withLock { $0.append("x") }
+        }
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call          | effect        |
+        | names.reduce  | none          |
+        | $0.append     | none          |
+        | names.reduce  | none          |
+        | Set<String>   | none          |
+        | found.insert  | none          |
+        | lock.withLock | none          |
+        | $0.append     | nonIdempotent |
+
+  Rule: A collection that others see too is guessed like anything else
+
+    Scenario: An inout parameter
+      What is added to it is still there after the call, so a second call adds it again. A copy is the function's own.
+      Given the Swift file:
+        """swift
+        func add(to list: inout [Int], state: inout State) {
+            list.append(1)
+            state.items.append(1)
+            var copy = list
+            copy.append(1)
+        }
+        struct State { var items: [Int] }
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call               | effect        |
+        | list.append        | nonIdempotent |
+        | state.items.append | nonIdempotent |
+        | copy.append        | none          |
+
+    Scenario: A property of an object
+      An object that is passed in is still there after the call. One that the function makes is its own.
+      Given the Swift file:
+        """swift
+        final class Outbox {
+            var pending: [String] = []
+            @Published var sent: [String] = []
+        }
+
+        struct Form {
+            @Binding var names: [String]
+        }
+
+        func queue(outbox: Outbox, form: Form) {
+            outbox.pending.append("a")
+            form.names.append("a")
+            let draft = Outbox()
+            draft.pending.append("b")
+            var copy = outbox.pending
+            copy.append("c")
+        }
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call                  | effect        |
+        | outbox.pending.append | nonIdempotent |
+        | form.names.append     | nonIdempotent |
+        | Outbox                | none          |
+        | draft.pending.append  | none          |
+        | copy.append           | none          |
+
+    Scenario: A dictionary that is known only by its default value
+      `default: []` says that an array is added to, but not whose dictionary it is in.
+      Given the Swift file:
+        """swift
+        var handlers: [String: [Int]] = [:]
+
+        func register(bus: Bus) {
+            handlers["a", default: []].append(1)
+            bus.waiters["a", default: []].append(1)
+            lock.withLock { $0["a", default: []].append(1) }
+            var groups = load()
+            groups["a", default: []].append(1)
+        }
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call                                 | effect        |
+        | handlers["a", default: []].append    | nonIdempotent |
+        | bus.waiters["a", default: []].append | nonIdempotent |
+        | lock.withLock                        | none          |
+        | $0["a", default: []].append          | nonIdempotent |
+        | load                                 | none          |
+        | groups["a", default: []].append      | none          |
