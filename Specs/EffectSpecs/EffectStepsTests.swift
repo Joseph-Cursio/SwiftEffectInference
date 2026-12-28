@@ -213,7 +213,8 @@ struct EffectStepsTests {
     ]
 
     @Test(arguments: [
-        failing, failingForClosures, failingForProperties, failingForConstruction, failingForLattice,
+        failing, failingForClosures, failingForCapturedWrites, failingForProperties, failingForConstruction,
+        failingForLattice,
         failingForAnnotations, failingForClocks, failingForCallSites, failingForBodies,
         failingForSymbolTable,
     ].flatMap(\.self))
@@ -229,7 +230,8 @@ struct EffectStepsTests {
     }
 
     @Test(arguments: [
-        passing, passingForClosures, passingForProperties, passingForConstruction, passingForLattice,
+        passing, passingForClosures, passingForCapturedWrites, passingForProperties, passingForConstruction,
+        passingForLattice,
         passingForAnnotations, passingForClocks, passingForCallSites, passingForBodies,
         passingForSymbolTable,
     ].flatMap(\.self))

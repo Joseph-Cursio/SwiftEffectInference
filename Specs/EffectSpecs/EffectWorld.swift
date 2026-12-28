@@ -73,6 +73,9 @@ final class EffectWorld {
     /// The table that `When the symbol table is built` or a step about bodies made.
     var table: EffectSymbolTable?
 
+    /// What `When captured writes are looked for in every closure` found, one answer for each, in the order of the
+    /// file.
+    var capturedWrites: [CapturedWrite]?
     /// What `When clock reads are looked for in every function` found, or the same step for variables or closures, one
     /// answer for each, in the order of the file.
     var clockReads: (subject: ClockSubject, answers: [ClockAnswer])?
