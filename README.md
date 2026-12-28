@@ -36,8 +36,10 @@ The annotation grammars themselves are emitted by **[swiftidempotency](https://g
 ## Build & test
 
 ```sh
-swift package clean && swift test
+Scripts/check.sh
 ```
+
+This builds from scratch and runs every test. There is no GitHub workflow, so run it before every merge.
 
 `swift test --filter '^EffectSpecs\.'` runs only the specs. The unit tests (SwiftEffectInferenceTests) cover the lattice laws, both annotation grammars, purity refutation, call-site and body inference, and symbol-table resolution, plus cost budgets guarding the whole-domain purity path and the construction table's build.
 

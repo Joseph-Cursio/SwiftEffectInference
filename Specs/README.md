@@ -2,7 +2,7 @@
 
 What SwiftEffectInference does, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Each scenario gives some Swift code and says exactly what the library's public API answers about it. Only `lattice.feature` gives no code, as it is about the effects themselves.
 
-**Status: executed by `swift test`.** Every scenario is a test case of the `EffectSpecs` target, run against the library through its public API, and CI runs them with the unit tests. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
+**Status: executed by `swift test`.** Every scenario is a test case of the `EffectSpecs` target, run against the library through its public API, and `Scripts/check.sh` runs them with the unit tests. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
 
 ## Running them
 
