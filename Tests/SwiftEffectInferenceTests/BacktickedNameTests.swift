@@ -90,6 +90,14 @@ struct BacktickedNameTests: ConstructionTesting {
         #expect(NondeterminismSources.source(of: call) == nil)
     }
 
+    @Test("a system clock in backticks is still the system's", arguments: [
+        ".`continuous`", "`ContinuousClock`.continuous",
+    ])
+    func systemClock(clock: String) throws {
+        let source = "func f() { Task { try await Task.sleep(for: .seconds(1), `clock`: \(clock)) } }"
+        #expect(try refutation(source)?.description.contains("Task.sleep") == true)
+    }
+
     @Test("a construction refutes, wherever the backticks are", arguments: [
         ("Rec", "`Rec`(title: t)"),
         // `Rec` without backticks elsewhere in the body, so more than the pre-filter has to see it.

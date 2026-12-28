@@ -72,6 +72,17 @@ struct ClockDeterminismRefuterTests {
         """) == "Task.sleep")
     }
 
+    /// `.continuous` and `.suspending` are passed to the sleep, but the function picks them itself,
+    /// and both are the system's clocks.
+    @Test("Task.sleep on one of the system's clocks sleeps on the host clock", arguments: [
+        ".continuous", ".suspending", "ContinuousClock.continuous",
+    ])
+    func taskSleepOnSystemClock_refutes(clock: String) throws {
+        #expect(try marker(of: """
+        func wait() async throws { try await Task.sleep(for: .seconds(1), clock: \(clock)) }
+        """) == "Task.sleep")
+    }
+
     @Test("a C clock function has no injected form")
     func cClockFunction_refutes() throws {
         #expect(try marker(of: """
