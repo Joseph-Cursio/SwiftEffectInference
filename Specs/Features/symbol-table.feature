@@ -345,6 +345,28 @@ Feature: Finding the function behind a call
         | save(note: "a")              | idempotent    |
         | save(note: "a", force: true) | nonIdempotent |
 
+    Scenario Outline: With a closure after the call, <case>
+      The closure's label isn't written, so no function fits exactly. All those count that have a parameter that can take a closure.
+
+      Given the Swift file:
+        """swift
+        /// @lint.effect idempotent
+        func run(later: Bool = false, action: () -> Void) {}
+        /// @lint.effect non_idempotent
+        func <other> {}
+
+        run { }
+        """
+      When the symbol table is built
+      Then the calls find:
+        | call    | effect   | declaration   |
+        | run { } | <effect> | <declaration> |
+
+      Examples:
+        | case                                         | other                | effect     | declaration        |
+        | it can't be the function that takes a number | run(_ count: Int)    | idempotent | run(later:action:) |
+        | it can be either of two that take a closure  | run(job: () -> Void) | none       | none               |
+
     Scenario: If none does, all that fit need the same effect
       In that case the effect is known, but not which function it is.
 

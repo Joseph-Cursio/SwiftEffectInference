@@ -16,7 +16,7 @@ final class TypeShapeCollector: SyntaxVisitor {
     /// on construction.
     private static let autoclosureWrappers: Set<String> = ["StateObject"]
 
-    private static let rawValueTypes: Set<String> = [
+    static let rawValueTypes: Set<String> = [
         "String", "Character", "Int", "Int8", "Int16", "Int32", "Int64",
         "UInt", "UInt8", "UInt16", "UInt32", "UInt64", "Double", "Float",
     ]

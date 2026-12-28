@@ -34,6 +34,7 @@ struct UnannotatedExactLookupTests {
         "struct Notes { var save: (_ note: String) -> Void }",
         "func run() { func save(note: String) {} }",
         "struct Notes { init() { func save(note: String) {} } }",
+        "func run() { struct Notes { func save(note: String) {} } }",
         "@available(*, unavailable, renamed: \"save(note:force:)\") func save(note: String) {}",
         "@available(*, unavailable) func save(note: String) {}",
         "@_disfavoredOverload func save(note: String) {}",
@@ -78,48 +79,6 @@ struct UnannotatedExactLookupTests {
         )
         let signature = FunctionSignature(name: "run", argumentLabels: ["_"])
         #expect(table.effect(for: CallSiteShape(signature: signature, trailingClosureCount: 1)) == .idempotent)
-    }
-
-    /// `run { }` is still looked up as `run(_:)` in body inference (#44), which an unannotated `run(_: Int)` has too.
-    @Test("Body inference of a call with a trailing closure is as it was", arguments: [
-        // Swift calls the annotated one.
-        ("""
-        /// @lint.effect non_idempotent
-        func run(later: Bool = false, _ body: () -> Void) {}
-        func run(_ count: Int) { ok() }
-        """, Effect.nonIdempotent, Effect.nonIdempotent),
-        ("""
-        /// @lint.effect non_idempotent
-        func run(_ body: () -> Void) {}
-        /// @lint.effect idempotent
-        func run(later: Bool = false, action: () -> Void) {}
-        """, .nonIdempotent, .nonIdempotent),
-        // Swift calls the unannotated one, so the caller mustn't be found idempotent.
-        ("""
-        /// @lint.effect idempotent
-        func run(later: Bool = false, action: () -> Void) {}
-        func run(action: () -> Void) { charge() }
-        """, nil, nil),
-        ("""
-        /// @lint.effect idempotent
-        func run(later: Bool = false, action: () -> Void) {}
-        func run(_ body: () -> Void) { charge() }
-        """, nil, .nonIdempotent),
-    ])
-    func trailingClosureInBody(functions: String, singleHop: Effect?, multiHop: Effect?) {
-        let source = Parser.parse(source: """
-            /// @lint.effect idempotent
-            func ok() {}
-            /// @lint.effect non_idempotent
-            func charge() {}
-            \(functions)
-            func go() { run { } }
-            """)
-        for (hops, expected) in [(false, singleHop), (true, multiHop)] {
-            var table = EffectSymbolTable.build(from: source)
-            table.applyBodyInference(to: [source], multiHop: hops) { _ in nil }
-            #expect(table.upwardInferredEffect(for: FunctionSignature(name: "go", argumentLabels: [])) == expected)
-        }
     }
 
     @Test("Body inference uses what its own body shows")

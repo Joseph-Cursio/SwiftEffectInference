@@ -115,7 +115,7 @@ public extension FunctionSignature {
     /// Peels `AttributedTypeSyntax` wrappers (`@Sendable`, `@MainActor`,
     /// `@escaping`) to expose the underlying `FunctionTypeSyntax`, or
     /// returns `nil` when the type isn't function-typed.
-    private static func unwrapFunctionType(_ type: TypeSyntax) -> FunctionTypeSyntax? {
+    internal static func unwrapFunctionType(_ type: TypeSyntax) -> FunctionTypeSyntax? {
         if let functionType = type.as(FunctionTypeSyntax.self) {
             return functionType
         }

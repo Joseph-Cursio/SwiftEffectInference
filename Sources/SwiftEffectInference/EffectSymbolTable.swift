@@ -24,10 +24,33 @@ final class FunctionDeclCollector: SourceAccurateSyntaxVisitor {
 
     var functions: [FunctionDeclSyntax] = []
 
+    var types = TypeNames()
+
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         functions.append(node)
         return .visitChildren
     }
+
+    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+        types.insert(alias: node.name.unquotedName, for: node.initializer.value)
+        return .visitChildren
+    }
+
+    override func visit(_ node: GenericParameterSyntax) -> SyntaxVisitorContinueKind {
+        types.insert(placeholder: node.name.unquotedName)
+        return .visitChildren
+    }
+
+    override func visit(_ node: AssociatedTypeDeclSyntax) -> SyntaxVisitorContinueKind {
+        types.insert(placeholder: node.name.unquotedName)
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: StructDeclSyntax) { types.insert(declared: node) }
+    override func visitPost(_ node: ClassDeclSyntax) { types.insert(declared: node) }
+    override func visitPost(_ node: EnumDeclSyntax) { types.insert(declared: node) }
+    override func visitPost(_ node: ActorDeclSyntax) { types.insert(declared: node) }
+    override func visitPost(_ node: ProtocolDeclSyntax) { types.insert(declared: node) }
 
     override func visit(_: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
         .skipChildren
@@ -92,6 +115,9 @@ func isInsideFunction(_ decl: some DeclSyntaxProtocol) -> Bool {
 /// another signature that a call fits exactly is one Swift prefers to an annotated
 /// one with a default value, so such a call has no declared effect. Types, access
 /// and `async` aren't looked at, so this can take a function the call can't reach.
+/// A trailing closure hides the signature; see `callees(of:)`. Body inference,
+/// where a mistake is passed on to every caller, then takes an unannotated function
+/// that the call could reach into account.
 ///
 /// - Zero annotated declarations for a signature → no entry.
 /// - Exactly one annotated declaration → entry stored.
@@ -133,26 +159,22 @@ public struct EffectSymbolTable: Sendable {
     /// in collision detection.
     private var annotatedCounts: [FunctionSignature: Int] = [:]
 
-    /// Signatures of functions that `merge(source:parser:)` found no effect on.
-    /// Consulted only when no annotated declaration has the call's exact signature.
-    /// Closure properties aren't here: a call can't use the labels in their types.
-    private var unannotatedSignatures: Set<FunctionSignature> = []
+    /// Every function and closure property that `merge(source:parser:)` found, by bare name, with
+    /// which of its parameters may be omitted at a call site.
+    ///
+    /// Needed because a declaration's label list names every parameter while a call
+    /// site's names only the ones written: `createRequest(endpoint:method:body:queryItems:)`
+    /// is called as `createRequest(endpoint:method:)` whenever the defaults suffice, and
+    /// keying the lookup on equality alone silently misses it.
+    private(set) var namesakes: [String: Namesakes] = [:]
+
+    private(set) var typeNames = TypeNames()
 
     /// Effects inferred upward from un-annotated function bodies. Populated
     /// by `applyBodyInference(to:)` after declared effects are merged.
     /// Lookups go declared → collision → upward → silent, so these entries
     /// never override a declared one.
     var upwardInferredEffects: [FunctionSignature: BodyInference] = [:]
-
-    /// Annotated declarations indexed by bare name, carrying which of their parameters
-    /// may be omitted at a call site. Consulted only when an exact-signature lookup
-    /// misses, so a call that writes every argument never pays for this.
-    ///
-    /// Needed because a declaration's label list names every parameter while a call
-    /// site's names only the ones written: `createRequest(endpoint:method:body:queryItems:)`
-    /// is called as `createRequest(endpoint:method:)` whenever the defaults suffice, and
-    /// keying the lookup on equality alone silently misses it.
-    private var shapesByName: [String: [(shape: DeclarationShape, effect: Effect)]] = [:]
 
     public init() { /* spelled out only to make the no-argument initializer public */ }
 
@@ -165,7 +187,7 @@ public struct EffectSymbolTable: Sendable {
     }
 
     /// Adds every annotated declaration in `source` to this table, applying
-    /// the collision policy, and notes the signatures of the other functions.
+    /// the collision policy, and notes the other functions and the names of types.
     /// Pass a configured `EffectAnnotationParser` to override the default attribute
     /// recognition.
     public mutating func merge(
@@ -174,12 +196,13 @@ public struct EffectSymbolTable: Sendable {
     ) {
         let funcCollector = FunctionDeclCollector()
         funcCollector.walk(source)
+        typeNames.formUnion(funcCollector.types)
         for funcDecl in funcCollector.functions {
-            let shape = DeclarationShape.from(declaration: funcDecl)
+            let function = KnownFunction(funcDecl)
             if let effect = parser.parseEffect(declaration: funcDecl) {
-                record(shape: shape, effect: effect)
-            } else if funcDecl.canBePreferred {
-                unannotatedSignatures.insert(shape.signature)
+                record(function, effect: effect)
+            } else {
+                namesakes[function.shape.name, default: Namesakes()].insert(function, effect: nil)
             }
         }
 
@@ -193,12 +216,12 @@ public struct EffectSymbolTable: Sendable {
         let propCollector = ClosurePropertyDeclCollector()
         propCollector.walk(source)
         for varDecl in propCollector.properties {
-            guard !isFunctionLocal(varDecl),
-                  let shape = DeclarationShape.from(declaration: varDecl),
-                  let effect = parser.parseEffect(declaration: varDecl) else {
-                continue
+            guard let property = KnownFunction(varDecl) else { continue }
+            if let effect = parser.parseEffect(declaration: varDecl) {
+                record(property, effect: effect)
+            } else {
+                namesakes[property.shape.name, default: Namesakes()].insert(property, effect: nil)
             }
-            record(shape: shape, effect: effect)
         }
     }
 
@@ -222,9 +245,13 @@ public struct EffectSymbolTable: Sendable {
     /// Unannotated declarations are filtered out by `merge(source:parser:)` before
     /// reaching this method.
     public mutating func record(shape: DeclarationShape, effect: Effect) {
-        shapesByName[shape.signature.name, default: []].append((shape, effect))
+        record(KnownFunction(shape: shape), effect: effect)
+    }
 
-        let signature = shape.signature
+    private mutating func record(_ function: KnownFunction, effect: Effect) {
+        let signature = function.shape.signature
+        namesakes[signature.name, default: Namesakes()].insert(function, effect: effect)
+
         annotatedCounts[signature, default: 0] += 1
         let count = annotatedCounts[signature] ?? 0
 
@@ -271,32 +298,9 @@ public struct EffectSymbolTable: Sendable {
            let exact = entriesBySignature[signature]?.effect {
             return exact
         }
-        // A signature withdrawn by collision stays withdrawn — do not let shape
-        // matching resurrect an ambiguity the collision policy already refused.
-        if isWithdrawn(signature: signature) || reachesUnannotated(callSite) {
-            return nil
-        }
-        return effectFromDeclarationShapes(callSite: callSite)
-    }
-
-    /// The declared effect that body inference takes for `callSite`. A trailing closure is
-    /// still looked up as an argument without a label there, not as what it is:
-    /// https://github.com/Joseph-Cursio/SwiftEffectInference/issues/44. An unannotated
-    /// function with that signature doesn't have to fit the call, so it isn't looked for.
-    func effectInBodyInference(for callSite: CallSiteShape) -> Effect? {
-        let signature = callSite.signature
-        if callSite.trailingClosureCount == 0 { return effect(for: callSite) }
-        if let exact = entriesBySignature[signature]?.effect { return exact }
-        if isWithdrawn(signature: signature) { return nil }
-        return effectFromDeclarationShapes(callSite: CallSiteShape(signature: signature))
-    }
-
-    /// Whether `callSite` has the exact signature of an unannotated function and of no
-    /// annotated declaration. Swift prefers that function to one that needs a default value.
-    private func reachesUnannotated(_ callSite: CallSiteShape) -> Bool {
-        callSite.trailingClosureCount == 0
-            && unannotatedSignatures.contains(callSite.signature)
-            && annotatedCounts[callSite.signature] == nil
+        // One withdrawn by collision stays withdrawn: its declarations are the ones that the
+        // call reaches, and they disagree.
+        return callees(of: callSite).declaredEffect
     }
 
     /// The one annotated declaration that `callSite` could have reached, or `nil` when none
@@ -313,49 +317,14 @@ public struct EffectSymbolTable: Sendable {
     /// problem) and "the caller took a default" (which, for an idempotency key, is a silent
     /// correctness hole).
     public func declaration(matching callSite: CallSiteShape) -> DeclarationShape? {
-        guard let candidates = shapesByName[callSite.signature.name],
-              !reachesUnannotated(callSite) else { return nil }
-
-        let accepting = Set(candidates.map(\.shape).filter { $0.accepts(callSite) })
-        // A trailing closure has no label, so a call with one has no exact signature.
-        let exact = accepting.filter {
-            callSite.trailingClosureCount == 0 && $0.signature == callSite.signature
-        }
-
-        let matches = exact.isEmpty ? accepting : exact
-        return matches.count == 1 ? matches.first : nil
-    }
-
-    /// The effect of the annotated declarations that could accept `callSite`, or `nil` when
-    /// none could or when they disagree.
-    ///
-    /// A declaration whose signature was withdrawn still counts here. The call could reach it
-    /// like any other, so leaving it out would make the answer surer because authors disagree.
-    private func effectFromDeclarationShapes(callSite: CallSiteShape) -> Effect? {
-        guard let candidates = shapesByName[callSite.signature.name] else { return nil }
-
-        var matched: Set<Effect> = []
-        for candidate in candidates where candidate.shape.accepts(callSite) {
-            matched.insert(candidate.effect)
-        }
-
-        // Ambiguous about *which* declaration but agreed about the answer is not an
-        // ambiguity worth withdrawing over — whichever the compiler picked, the effect
-        // is the same.
-        return matched.count == 1 ? matched.first : nil
+        let shapes = Set(callees(of: callSite).declared.map(\.function.shape))
+        return shapes.count == 1 ? shapes.first : nil
     }
 
     /// `true` if two or more annotated declarations of `signature` were
     /// encountered, whether or not they agree on the effect.
     public func isCollision(signature: FunctionSignature) -> Bool {
         (annotatedCounts[signature] ?? 0) > 1
-    }
-
-    /// `true` if annotated declarations of `signature` disagree, so that the
-    /// collision policy withdrew its entry. Declarations that agree count as
-    /// one, and keep theirs.
-    func isWithdrawn(signature: FunctionSignature) -> Bool {
-        isCollision(signature: signature) && entriesBySignature[signature] == nil
     }
 
     /// Returns the upward-inferred effect for `signature` if body analysis

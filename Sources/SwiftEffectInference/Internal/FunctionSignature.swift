@@ -93,14 +93,10 @@ public struct DeclarationShape: Sendable, Hashable {
     /// *required* parameter still fails. The one thing this doesn't know is which parameters
     /// take a function, so it accepts a little more than the compiler does.
     public func accepts(_ callSite: CallSiteShape) -> Bool {
-        let labels = callSite.signature.argumentLabels
-        let trailing = callSite.trailingClosureCount
-        guard callSite.signature.name == name, trailing <= labels.count else { return false }
+        guard callSite.signature.name == name,
+              callSite.trailingClosureCount <= callSite.signature.argumentLabels.count else { return false }
 
-        return CallShape(
-            ordinary: Array(labels.dropLast(trailing)),
-            trailing: Array(labels.suffix(trailing))
-        ).reaches(parameters)
+        return CallShape(callSite).reaches(parameters)
     }
 }
 

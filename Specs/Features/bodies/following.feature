@@ -184,8 +184,6 @@ Feature: Following effects from function to function
         | insert   | observational | declarations |
         | addLine  | observational | declarations |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/44
-    @wip
     Scenario: A call that leaves something out finds its function
       A call can leave out an argument with a default value, and the label of a closure at its end.
 

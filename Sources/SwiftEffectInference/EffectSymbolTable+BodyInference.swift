@@ -86,22 +86,10 @@ extension EffectSymbolTable {
         for source in sources {
             if ContinuousClock.now >= deadline { return }
             let inferred = BodyEffectInferrer.inferBodies(in: source) { call in
-                if let callSite = CallSiteShape.from(call: call) {
-                    let sig = callSite.signature
-                    if isWithdrawn(signature: sig) { return nil }
-                    if let declared = effectInBodyInference(for: callSite) {
-                        // The one anchor a human wrote. Everything that
-                        // reaches a conclusion through here, and only
-                        // through here, is annotation-backed.
-                        return BodyInference(effect: declared, depth: 0, anchor: .declared)
-                    }
-                    if includeUpward, let upward = upwardInference(for: sig) {
-                        // Inherits whatever the prior pass established —
-                        // an anchor is a property of the whole chain, so a
-                        // multi-hop result is only as clean as the step it
-                        // stood on.
-                        return upward
-                    }
+                switch answer(for: call, includeUpward: includeUpward) {
+                case .inference(let inference): return inference
+                case .authorsDisagree: return nil
+                case .unknown: break
                 }
                 if let heuristic = heuristicEffectForCall(call, source) {
                     // A name or framework match. Correct often enough to be

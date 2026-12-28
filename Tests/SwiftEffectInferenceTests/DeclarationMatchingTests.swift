@@ -60,18 +60,4 @@ struct DeclarationMatchingTests {
     func differentShapes(functions: [String]) throws {
         #expect(try Self.found(functions, "save", "note") == nil)
     }
-
-    /// The first trailing closure has no label at the call, so `run { }` looks like `run(_:)`.
-    @Test("A call with a trailing closure fits no function exactly")
-    func trailingClosure() {
-        let table = EffectSymbolTable.build(from: Parser.parse(source: """
-            /// @lint.effect idempotent
-            func run(_ body: () -> Void) {}
-            /// @lint.effect idempotent
-            func run(later: Bool = false, action: () -> Void) {}
-            """))
-        let call = FunctionSignature(name: "run", argumentLabels: ["_"])
-        #expect(table.declaration(matching: CallSiteShape(signature: call, trailingClosureCount: 1)) == nil)
-        #expect(table.declaration(matching: CallSiteShape(signature: call))?.signature == call)
-    }
 }

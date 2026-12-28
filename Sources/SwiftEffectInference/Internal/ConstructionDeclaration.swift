@@ -110,6 +110,11 @@ struct CallShape: Hashable {
         self.trailing = trailing
     }
 
+    init(_ callSite: CallSiteShape) {
+        ordinary = callSite.signature.argumentLabels.dropLast(callSite.trailingClosureCount)
+        trailing = callSite.signature.argumentLabels.suffix(callSite.trailingClosureCount)
+    }
+
     /// Built from the arguments alone, so the callee's spelling — `T<G>(…)`, `Outer.T(…)` — never
     /// costs the shape.
     init(_ call: FunctionCallExprSyntax) {
@@ -133,20 +138,46 @@ struct CallShape: Hashable {
     /// looser than the compiler — it does not know which parameters take a function — and looser
     /// is the safe direction: a call accepted by more initializers refutes if any of them does.
     func reaches(_ parameters: [DeclarationShape.Parameter]) -> Bool {
-        guard let afterOrdinary = Self.scan(parameters, from: 0, labels: ordinary) else { return false }
-        guard !trailing.isEmpty else {
-            return parameters[afterOrdinary...].allSatisfy(\.isOmittable)
-        }
-        var first = afterOrdinary
-        while first < parameters.count {
-            if let end = Self.scan(parameters, from: first + 1, labels: Array(trailing.dropFirst())),
+        guard trailing.isEmpty else { return !closurePositions(in: parameters).isEmpty }
+        guard let end = Self.scan(parameters, from: 0, labels: ordinary) else { return false }
+        return parameters[end...].allSatisfy(\.isOmittable)
+    }
+
+    /// The positions in `parameters` where the first trailing closure could go, with the rest of
+    /// the call fitting too.
+    func closurePositions(in parameters: [DeclarationShape.Parameter]) -> [Int] {
+        guard !trailing.isEmpty,
+              let afterOrdinary = Self.scan(parameters, from: 0, labels: ordinary) else { return [] }
+        var positions: [Int] = []
+        for position in afterOrdinary..<parameters.count {
+            if let end = Self.scan(parameters, from: position + 1, labels: Array(trailing.dropFirst())),
                parameters[end...].allSatisfy(\.isOmittable) {
-                return true
+                positions.append(position)
             }
-            guard parameters[first].isOmittable else { break }
-            first += 1
+            guard parameters[position].isOmittable else { break }
         }
-        return false
+        return positions
+    }
+
+    /// The positions of the parameters that the call gives a value, in a function that it reaches.
+    /// - Parameter closure: Where the first trailing closure goes, one of `closurePositions(in:)`.
+    func positions(in parameters: [DeclarationShape.Parameter], closure: Int?) -> [Int] {
+        var positions: [Int] = []
+        func add(_ labels: [String], from start: Int) {
+            var next = start
+            for label in labels {
+                if label == "_", let last = positions.last, last >= start, parameters[last].isVariadic { continue }
+                guard let position = parameters[next...].firstIndex(where: { $0.label == label }) else { return }
+                positions.append(position)
+                next = position + 1
+            }
+        }
+        add(ordinary, from: 0)
+        if let closure {
+            positions.append(closure)
+            add(Array(trailing.dropFirst()), from: closure + 1)
+        }
+        return positions
     }
 
     /// Matches `labels` against `parameters` from `start`; the index after the last one matched,

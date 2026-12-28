@@ -80,7 +80,7 @@ enum LocalNameScope {
 
     /// Whether `items` are statements in a body, and not a file's own (which declare globals),
     /// directly or inside an `#if`.
-    private static func isLocalBlock(_ items: CodeBlockItemListSyntax) -> Bool {
+    static func isLocalBlock(_ items: CodeBlockItemListSyntax) -> Bool {
         var current = items.parent
         while let node = current {
             switch node.kind {
@@ -97,7 +97,7 @@ enum LocalNameScope {
         return false
     }
 
-    private static func isTypeBoundary(_ node: Syntax) -> Bool {
+    static func isTypeBoundary(_ node: Syntax) -> Bool {
         switch node.kind {
         case .structDecl, .classDecl, .enumDecl, .actorDecl, .protocolDecl, .extensionDecl, .sourceFile:
             true
@@ -108,7 +108,7 @@ enum LocalNameScope {
     }
 
     /// Whether `node` brings `name` into scope for `child`, the ancestor of the reference just below it.
-    private static func introduces(
+    static func introduces(
         _ name: String, at node: Syntax, toward child: Syntax, reference: TokenSyntax
     ) -> Bool {
         if let names = signatureNames(at: node, toward: child) { return names.contains(name) }
@@ -328,7 +328,7 @@ enum LocalNameScope {
     }
 
     /// Every name a pattern binds, without entering a closure an expression pattern might hold.
-    private static func patternNames(_ pattern: Syntax) -> Set<String> {
+    static func patternNames(_ pattern: Syntax) -> Set<String> {
         let collector = PatternNameCollector()
         collector.walk(pattern)
         return collector.names
