@@ -273,8 +273,9 @@ public enum FrameworkGates {
     /// import is the disambiguating signal.
     ///
     /// Precision:
-    /// - Receiver must be nil — `mailer.send(.email)` keeps its
-    ///   non-idempotent classification even in a TCA-importing file.
+    /// - There must be no receiver — `mailer.send(.email)` and
+    ///   `makeMailer().send(.email)` keep their non-idempotent
+    ///   classification even in a TCA-importing file.
     /// - Exact-match only — `sendEmail(...)` still hits the prefix-match
     ///   non-idempotent path; only the literal callee name `send` is
     ///   exempted.

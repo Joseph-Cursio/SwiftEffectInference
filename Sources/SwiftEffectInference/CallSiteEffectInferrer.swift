@@ -152,7 +152,7 @@ public enum CallSiteEffectInferrer {
         imports: Set<String>,
         enabledFrameworks: Set<String>?
     ) -> Inference? {
-        guard let (calleeName, receiverName) = callParts(of: call.calledExpression) else {
+        guard let (calleeName, receiver) = callParts(of: call.calledExpression) else {
             return nil
         }
 
@@ -165,9 +165,9 @@ public enum CallSiteEffectInferrer {
         // `??` would fall through to a broader rule and change the verdict. Both live
         // in `nameGatedInference`, so the short-circuit stays inside one function.
         return frameworkGatedInference(
-            call: call, calleeName: calleeName, receiverName: receiverName, context: context
+            call: call, calleeName: calleeName, receiver: receiver, context: context
         ) ?? nameGatedInference(
-            call: call, calleeName: calleeName, receiverName: receiverName, context: context
+            call: call, calleeName: calleeName, receiver: receiver, context: context
         )
     }
 
@@ -178,20 +178,20 @@ public enum CallSiteEffectInferrer {
     private static func frameworkGatedInference(
         call _: FunctionCallExprSyntax,
         calleeName: String,
-        receiverName: String?,
+        receiver: Receiver,
         context: FrameworkContext
     ) -> Inference? {
-        // The receiver-shape rules all need a receiver and the framework-table rules'
+        // The receiver-shape rules all need a receiver's name and the framework-table rules'
         // type-constructor match needs none, so running the receiver-shape group first
         // keeps every verdict the single ordered chain produced.
-        if let receiverName,
+        if let receiverName = receiver.name,
            let inference = receiverShapeInference(
                calleeName: calleeName, receiverName: receiverName, context: context
            ) {
             return inference
         }
         return frameworkTableInference(
-            calleeName: calleeName, receiverName: receiverName, context: context
+            calleeName: calleeName, receiver: receiver, context: context
         )
     }
 
@@ -248,12 +248,12 @@ public enum CallSiteEffectInferrer {
     /// `FrameworkGates`' curated per-framework tables.
     private static func frameworkTableInference(
         calleeName: String,
-        receiverName: String?,
+        receiver: Receiver,
         context: FrameworkContext
     ) -> Inference? {
         // Type-constructor whitelist — per-framework groups. When
         // import-aware, only firewall-the-adopter-uses groups apply.
-        if receiverName == nil,
+        if receiver == .absent,
            let framework = FrameworkGates.framework(
                forIdempotentTypeConstructor: calleeName
            ),
@@ -268,7 +268,7 @@ public enum CallSiteEffectInferrer {
         // Hummingbird's `request.decode(...)` / `parameters.require(...)`
         // motivating case. Specific pair match; the receiver has to
         // be exactly the framework-canonical name.
-        if let receiverName,
+        if let receiverName = receiver.name,
            let framework = FrameworkGates.framework(
                forIdempotentReceiver: receiverName,
                method: calleeName
@@ -285,7 +285,7 @@ public enum CallSiteEffectInferrer {
         // `parameters.get` being the motivating case (both Hummingbird
         // and Vapor expose identical-named accessors). Qualifies when
         // ANY of the pair's candidate frameworks is active.
-        if let receiverName,
+        if let receiverName = receiver.name,
            let candidates = FrameworkGates.frameworks(
                forCrossFrameworkIdempotentReceiver: receiverName,
                method: calleeName
@@ -303,8 +303,8 @@ public enum CallSiteEffectInferrer {
         // state-transition dispatch, not a mail-sending call. Must fire
         // *before* the bare-name non-idempotent list below, otherwise
         // `send` hits that list first. Exact-match + receiverless only;
-        // `sendEmail` and `mailer.send` stay non-idempotent.
-        if receiverName == nil,
+        // `sendEmail`, `mailer.send` and `makeMailer().send` stay non-idempotent.
+        if receiver == .absent,
            let framework = FrameworkGates.framework(
                forBareNameIdempotentOverride: calleeName
            ),
@@ -326,7 +326,7 @@ public enum CallSiteEffectInferrer {
     private static func nameGatedInference(
         call: FunctionCallExprSyntax,
         calleeName: String,
-        receiverName: String?,
+        receiver: Receiver,
         context: FrameworkContext
     ) -> Inference? {
         // Bare-name whitelists — now receiver-type gated. If the receiver
@@ -364,10 +364,11 @@ public enum CallSiteEffectInferrer {
         }
 
         // Framework-gated non-idempotent methods (Fluent's save/update/delete).
-        // Receiver-only: `model.save()` is the adopter shape; a bare
+        // Receiver-only, with or without a name: `model.save()` and
+        // `Model.query(on: db).delete()` are the adopter shapes; a bare
         // `save()` in a module that imports FluentKit is structurally
         // unrelated (top-level free function), so we keep it out.
-        if receiverName != nil,
+        if receiver != .absent,
            let framework = FrameworkGates.framework(
                forNonIdempotentMethod: calleeName
            ),

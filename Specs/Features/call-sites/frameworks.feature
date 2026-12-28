@@ -275,8 +275,6 @@ Feature: Calls of well-known frameworks
         | call           | effect     |
         | parameters.get | idempotent |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/81
-    @wip
     Scenario: send on a receiver without a name of its own isn't the closure's
       Given the Swift file:
         """swift
@@ -291,8 +289,6 @@ Feature: Calls of well-known frameworks
         | makeMailer        | none          |
         | mailers[0].send   | nonIdempotent |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/81
-    @wip
     Scenario: save and delete at the end of a chain, or on an optional
       Given the Swift file:
         """swift
