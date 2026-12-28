@@ -82,8 +82,8 @@ import SwiftSyntax
 ///   ambiguous to infer from name alone (`Optional.debug()` exists; a
 ///   custom `.warning()` method on a domain type is unrelated to logging).
 ///   The observational inference fires **only** when the method is one
-///   of the `Logger`-protocol levels AND the receiver's name looks like a
-///   logger. Two-signal inference is materially safer than one-signal.
+///   of the `Logger`-protocol levels AND a word of the receiver's name is
+///   `log`, `logger` or the like. Two signals are materially safer than one.
 ///
 /// ## Non-scope for this first slice
 ///
@@ -176,7 +176,7 @@ public enum CallSiteEffectInferrer {
     /// "suppress"** — only to mean "no rule here matched", which is what lets
     /// `resolve` chain it with `??`.
     private static func frameworkGatedInference(
-        call _: FunctionCallExprSyntax,
+        call: FunctionCallExprSyntax,
         calleeName: String,
         receiver: Receiver,
         context: FrameworkContext
@@ -186,7 +186,7 @@ public enum CallSiteEffectInferrer {
         // keeps every verdict the single ordered chain produced.
         if let receiverName = receiver.name,
            let inference = receiverShapeInference(
-               calleeName: calleeName, receiverName: receiverName, context: context
+               call: call, calleeName: calleeName, receiverName: receiverName, context: context
            ) {
             return inference
         }
@@ -198,6 +198,7 @@ public enum CallSiteEffectInferrer {
     /// The receiver-shape rules of `frameworkGatedInference`: a logger-, metric- or
     /// codec-shaped receiver paired with a method from the matching list.
     private static func receiverShapeInference(
+        call: FunctionCallExprSyntax,
         calleeName: String,
         receiverName: String,
         context: FrameworkContext
@@ -207,14 +208,13 @@ public enum CallSiteEffectInferrer {
         // import. swift-log is commonly accessed transitively through
         // framework-provided properties (e.g. `context.logger` in
         // AWSLambdaRuntime, `request.logger` in Hummingbird) where the
-        // file's own imports don't include `Logging` directly. Gating on
-        // `Logging`/`os` regressed round-9's chained-logger fix on
-        // exactly that adoption shape.
-        if isLoggerReceiver(receiverName),
-           loggerLevelMethods.contains(calleeName) {
+        // file's own imports don't include `Logging` directly. Gating on it
+        // or `os` regressed round-9's chained-logger fix on exactly that shape.
+        if loggerLevelMethods.contains(calleeName),
+           let logger = loggerReceiver(of: call, named: receiverName) {
             return Inference(
                 effect: .observational,
-                reason: "from logger-shaped receiver `\(receiverName).\(calleeName)`"
+                reason: "from logger-shaped receiver `\(logger).\(calleeName)`"
             )
         }
 

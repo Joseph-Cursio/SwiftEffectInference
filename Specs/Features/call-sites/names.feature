@@ -221,19 +221,35 @@ Feature: Guessing a call's effect from its name
         | info                | none          |                                                  |
         | log                 | none          |                                                  |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/46
-    @wip
+    Scenario: A category of a logger's type is a logger, whatever its name
+      The type's name has to end in log or logger.
+
+      Given the Swift file:
+        """swift
+        Logger.login.error("x")
+        AppLog.network.info("x")
+        LogStore.shared.info("x")
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call                 | effect        | reason                                            |
+        | Logger.login.error   | observational | from logger-shaped receiver `Logger.login.error`  |
+        | AppLog.network.info  | observational | from logger-shaped receiver `AppLog.network.info` |
+        | LogStore.shared.info | none          |                                                   |
+
     Scenario: Another word with log in it isn't a logger
       Given the Swift file:
         """swift
         catalog.info()
         dialog.error("x")
+        loginService.error("x")
         """
       When the effect of every call is inferred
       Then the calls are:
-        | call         | effect |
-        | catalog.info | none   |
-        | dialog.error | none   |
+        | call               | effect |
+        | catalog.info       | none   |
+        | dialog.error       | none   |
+        | loginService.error | none   |
 
   Rule: A call of something without a name has no effect to guess
 

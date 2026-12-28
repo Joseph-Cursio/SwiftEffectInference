@@ -100,13 +100,14 @@ extension CallSiteEffectInferrer {
     /// The receiver that `base`, the expression in front of the callee's dot, is.
     /// Looks through `?` and `!`, which say how `x` is unwrapped and not what it is.
     private static func receiver(from base: ExprSyntax) -> Receiver {
-        if let chained = base.as(OptionalChainingExprSyntax.self) {
-            return receiver(from: chained.expression)
-        }
-        if let forced = base.as(ForceUnwrapExprSyntax.self) {
-            return receiver(from: forced.expression)
-        }
-        return base.referenceBaseName.map(Receiver.named) ?? .unnamed
+        unwrapped(base).referenceBaseName.map(Receiver.named) ?? .unnamed
+    }
+
+    /// `expression` without the `?` and `!` after it.
+    static func unwrapped(_ expression: ExprSyntax) -> ExprSyntax {
+        if let chained = expression.as(OptionalChainingExprSyntax.self) { return unwrapped(chained.expression) }
+        if let forced = expression.as(ForceUnwrapExprSyntax.self) { return unwrapped(forced.expression) }
+        return expression
     }
 
     /// Extracts the leaf type identifier from an expression used as the

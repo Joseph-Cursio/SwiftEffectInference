@@ -306,9 +306,9 @@ Feature: Calls of well-known frameworks
         | User.query                     | idempotent    |
         | user?.save                     | nonIdempotent |
 
-    # parameter has meter in it: https://github.com/Joseph-Cursio/SwiftEffectInference/issues/46
-    @wip
     Scenario: Another word with a metric's name in it isn't a metric
+      The word parameter has meter in it.
+
       Given the Swift file:
         """swift
         import Metrics
