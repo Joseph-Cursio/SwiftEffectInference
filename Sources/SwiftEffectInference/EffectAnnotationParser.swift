@@ -168,7 +168,8 @@ public struct EffectAnnotationParser: Sendable {
     /// `AttributeRecognition` set and returns the corresponding `Effect`.
     /// Returns `nil` when no recognized attribute is present.
     ///
-    /// Recognises attribute names verbatim — no macro expansion is consulted.
+    /// Recognises attribute names verbatim, with or without a module in front —
+    /// no macro expansion is consulted.
     /// The parser works independently of whether the macro package emitting
     /// the attributes is in the build.
     func effectFromAttributes(_ attributes: AttributeListSyntax) -> Effect? {
@@ -304,10 +305,15 @@ public struct EffectAnnotationParser: Sendable {
         }
     }
 
-    /// Extracts the bare identifier name from an attribute's type syntax.
-    /// Returns nil for complex types (member access, generic, etc.).
+    /// The name an attribute goes by: `Idempotent` for `@Idempotent`, and for
+    /// `@SwiftIdempotency.Idempotent` too. What is in front of the name isn't
+    /// checked, as the short form doesn't say which module it is from either.
+    /// Returns nil for a type without a name, such as a tuple.
     static func attributeTypeName(_ type: TypeSyntax) -> String? {
-        type.as(IdentifierTypeSyntax.self)?.name.text
+        if let member = type.as(MemberTypeSyntax.self) {
+            return member.name.text
+        }
+        return type.as(IdentifierTypeSyntax.self)?.name.text
     }
 
     static func docCommentLines(from trivia: Trivia) -> [String] {

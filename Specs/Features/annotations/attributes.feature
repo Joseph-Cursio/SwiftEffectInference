@@ -46,17 +46,23 @@ Feature: Declaring an effect with an attribute
         | misspelled  | none   |
         | tests       | none   |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/78
-    @wip
     Scenario: With its module's name in front
+      Any module's will do, as the short form doesn't say which one it is from.
+
       Given the Swift file:
         """swift
         @SwiftIdempotency.Idempotent func save() {}
+        @SwiftIdempotency::Idempotent func update() {}
+        @OurMarkers.Idempotent func replace() {}
+        @Idempotent.Marker func send() {}
         """
       When the annotations are read
       Then the annotations say:
         | declaration | effect     |
         | save        | idempotent |
+        | update      | idempotent |
+        | replace     | idempotent |
+        | send        | none       |
 
     # Should two that disagree declare nothing, as an attribute and a comment that disagree do?
     # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/79

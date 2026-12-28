@@ -118,8 +118,6 @@ Feature: Claims that aren't effects
         | sync        | yes     | no                  |
         | debounce    | no      | yes                 |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/78
-    @wip
     Scenario: With the module's name in front
       Given the Swift file:
         """swift
