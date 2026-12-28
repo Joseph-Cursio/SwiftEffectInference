@@ -409,8 +409,6 @@ Feature: Finding the function behind a call
         | save(note: "a")              | none          | none              |
         | save(note: "a", force: true) | nonIdempotent | save(note:force:) |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/99
-    @wip
     Scenario Outline: The function is known when <case>
       Given the Swift file:
         """swift

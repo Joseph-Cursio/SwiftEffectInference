@@ -299,9 +299,13 @@ public struct EffectSymbolTable: Sendable {
             && annotatedCounts[callSite.signature] == nil
     }
 
-    /// The single annotated declaration that `callSite` could have reached, or `nil` when none
+    /// The one annotated declaration that `callSite` could have reached, or `nil` when none
     /// could, when several could and the choice is ambiguous, or when an unannotated function
     /// fits it exactly.
+    ///
+    /// As in `effect(for:)`, a declaration with the call's exact signature wins. Declarations
+    /// with the same shape count as one, even if their effects differ, so there can be a
+    /// declaration where `effect(for:)` is `nil`.
     ///
     /// Lets a consumer ask about the *declaration* behind a call — in particular, whether a
     /// parameter the call left out was one the declaration allowed it to leave out. That is the
@@ -312,10 +316,13 @@ public struct EffectSymbolTable: Sendable {
         guard let candidates = shapesByName[callSite.signature.name],
               !reachesUnannotated(callSite) else { return nil }
 
-        let matches = candidates
-            .filter { $0.shape.accepts(callSite) }
-            .map(\.shape)
+        let accepting = Set(candidates.map(\.shape).filter { $0.accepts(callSite) })
+        // A trailing closure has no label, so a call with one has no exact signature.
+        let exact = accepting.filter {
+            callSite.trailingClosureCount == 0 && $0.signature == callSite.signature
+        }
 
+        let matches = exact.isEmpty ? accepting : exact
         return matches.count == 1 ? matches.first : nil
     }
 
