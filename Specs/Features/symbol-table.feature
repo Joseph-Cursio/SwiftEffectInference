@@ -393,8 +393,6 @@ Feature: Finding the function behind a call
         | call                | effect |
         | cash.pay(amount: 1) | none   |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/98
-    @wip
     Scenario: One that fits exactly counts even if it declares nothing
       Given the Swift file:
         """swift
@@ -403,11 +401,13 @@ Feature: Finding the function behind a call
         func save(note: String) {}
 
         save(note: "a")
+        save(note: "a", force: true)
         """
       When the symbol table is built
       Then the calls find:
-        | call            | effect |
-        | save(note: "a") | none   |
+        | call                         | effect        | declaration       |
+        | save(note: "a")              | none          | none              |
+        | save(note: "a", force: true) | nonIdempotent | save(note:force:) |
 
     # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/99
     @wip

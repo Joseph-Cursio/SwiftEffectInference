@@ -86,9 +86,10 @@ extension EffectSymbolTable {
         for source in sources {
             if ContinuousClock.now >= deadline { return }
             let inferred = BodyEffectInferrer.inferBodies(in: source) { call in
-                if let sig = FunctionSignature.from(call: call) {
+                if let callSite = CallSiteShape.from(call: call) {
+                    let sig = callSite.signature
                     if isWithdrawn(signature: sig) { return nil }
-                    if let declared = effect(for: sig) {
+                    if let declared = effectInBodyInference(for: callSite) {
                         // The one anchor a human wrote. Everything that
                         // reaches a conclusion through here, and only
                         // through here, is annotation-backed.

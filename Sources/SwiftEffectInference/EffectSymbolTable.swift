@@ -61,6 +61,11 @@ final class ClosurePropertyDeclCollector: SourceAccurateSyntaxVisitor {
 /// declarations need to apply the identical exclusion — `SwiftProjectLint`'s
 /// upward inferrer being the motivating case.
 public func isFunctionLocal(_ decl: VariableDeclSyntax) -> Bool {
+    isInsideFunction(decl)
+}
+
+/// `isFunctionLocal(_:)` for any declaration.
+func isInsideFunction(_ decl: some DeclSyntaxProtocol) -> Bool {
     var current: Syntax? = Syntax(decl).parent
     while let node = current {
         if node.is(FunctionDeclSyntax.self) ||
@@ -83,7 +88,10 @@ public func isFunctionLocal(_ decl: VariableDeclSyntax) -> Bool {
 ///
 /// Unannotated declarations do **not** participate in collision detection.
 /// The user's annotation expresses intent; an unannotated sibling is noise,
-/// not ambiguity.
+/// not ambiguity. That goes for one with the same signature. A function with
+/// another signature that a call fits exactly is one Swift prefers to an annotated
+/// one with a default value, so such a call has no declared effect. Types, access
+/// and `async` aren't looked at, so this can take a function the call can't reach.
 ///
 /// - Zero annotated declarations for a signature → no entry.
 /// - Exactly one annotated declaration → entry stored.
@@ -125,6 +133,11 @@ public struct EffectSymbolTable: Sendable {
     /// in collision detection.
     private var annotatedCounts: [FunctionSignature: Int] = [:]
 
+    /// Signatures of functions that `merge(source:parser:)` found no effect on.
+    /// Consulted only when no annotated declaration has the call's exact signature.
+    /// Closure properties aren't here: a call can't use the labels in their types.
+    private var unannotatedSignatures: Set<FunctionSignature> = []
+
     /// Effects inferred upward from un-annotated function bodies. Populated
     /// by `applyBodyInference(to:)` after declared effects are merged.
     /// Lookups go declared → collision → upward → silent, so these entries
@@ -152,8 +165,9 @@ public struct EffectSymbolTable: Sendable {
     }
 
     /// Adds every annotated declaration in `source` to this table, applying
-    /// the collision policy. Pass a configured `EffectAnnotationParser` to
-    /// override the default attribute recognition.
+    /// the collision policy, and notes the signatures of the other functions.
+    /// Pass a configured `EffectAnnotationParser` to override the default attribute
+    /// recognition.
     public mutating func merge(
         source: SourceFileSyntax,
         parser: EffectAnnotationParser = EffectAnnotationParser()
@@ -161,8 +175,12 @@ public struct EffectSymbolTable: Sendable {
         let funcCollector = FunctionDeclCollector()
         funcCollector.walk(source)
         for funcDecl in funcCollector.functions {
-            guard let effect = parser.parseEffect(declaration: funcDecl) else { continue }
-            record(shape: DeclarationShape.from(declaration: funcDecl), effect: effect)
+            let shape = DeclarationShape.from(declaration: funcDecl)
+            if let effect = parser.parseEffect(declaration: funcDecl) {
+                record(shape: shape, effect: effect)
+            } else if funcDecl.canBePreferred {
+                unannotatedSignatures.insert(shape.signature)
+            }
         }
 
         // Closure-typed stored properties as pseudo-method declarations.
@@ -225,7 +243,8 @@ public struct EffectSymbolTable: Sendable {
     /// annotated declaration answers to it (zero declarations, or withdrawn by collision).
     ///
     /// An exact-signature entry wins, mirroring Swift's own preference for the overload
-    /// that needs no defaults. Failing that, the annotated declarations sharing this bare
+    /// that needs no defaults. If only an unannotated declaration has that signature, the
+    /// answer is `nil`. Failing both, the annotated declarations sharing this bare
     /// name are asked whether they *could* have been called this way — which is how a call
     /// that omits a defaulted argument reaches its declaration at all. If several could,
     /// and they disagree about the effect, the lookup withdraws: guessing which overload
@@ -235,7 +254,8 @@ public struct EffectSymbolTable: Sendable {
     }
 
     /// Returns the declared effect for a call site, or `nil` if no annotated declaration
-    /// answers to it (zero declarations, or withdrawn by collision).
+    /// answers to it (zero declarations, withdrawn by collision, or passed over for an
+    /// unannotated one that fits exactly).
     ///
     /// Prefer this over the `FunctionSignature` overload wherever the call syntax is to hand.
     /// A call written with a trailing closure — `perform { }` against `func perform(action:)` —
@@ -253,14 +273,35 @@ public struct EffectSymbolTable: Sendable {
         }
         // A signature withdrawn by collision stays withdrawn — do not let shape
         // matching resurrect an ambiguity the collision policy already refused.
-        if isWithdrawn(signature: signature) {
+        if isWithdrawn(signature: signature) || reachesUnannotated(callSite) {
             return nil
         }
         return effectFromDeclarationShapes(callSite: callSite)
     }
 
+    /// The declared effect that body inference takes for `callSite`. A trailing closure is
+    /// still looked up as an argument without a label there, not as what it is:
+    /// https://github.com/Joseph-Cursio/SwiftEffectInference/issues/44. An unannotated
+    /// function with that signature doesn't have to fit the call, so it isn't looked for.
+    func effectInBodyInference(for callSite: CallSiteShape) -> Effect? {
+        let signature = callSite.signature
+        if callSite.trailingClosureCount == 0 { return effect(for: callSite) }
+        if let exact = entriesBySignature[signature]?.effect { return exact }
+        if isWithdrawn(signature: signature) { return nil }
+        return effectFromDeclarationShapes(callSite: CallSiteShape(signature: signature))
+    }
+
+    /// Whether `callSite` has the exact signature of an unannotated function and of no
+    /// annotated declaration. Swift prefers that function to one that needs a default value.
+    private func reachesUnannotated(_ callSite: CallSiteShape) -> Bool {
+        callSite.trailingClosureCount == 0
+            && unannotatedSignatures.contains(callSite.signature)
+            && annotatedCounts[callSite.signature] == nil
+    }
+
     /// The single annotated declaration that `callSite` could have reached, or `nil` when none
-    /// could or when several could and the choice is ambiguous.
+    /// could, when several could and the choice is ambiguous, or when an unannotated function
+    /// fits it exactly.
     ///
     /// Lets a consumer ask about the *declaration* behind a call — in particular, whether a
     /// parameter the call left out was one the declaration allowed it to leave out. That is the
@@ -268,7 +309,8 @@ public struct EffectSymbolTable: Sendable {
     /// problem) and "the caller took a default" (which, for an idempotency key, is a silent
     /// correctness hole).
     public func declaration(matching callSite: CallSiteShape) -> DeclarationShape? {
-        guard let candidates = shapesByName[callSite.signature.name] else { return nil }
+        guard let candidates = shapesByName[callSite.signature.name],
+              !reachesUnannotated(callSite) else { return nil }
 
         let matches = candidates
             .filter { $0.shape.accepts(callSite) }
