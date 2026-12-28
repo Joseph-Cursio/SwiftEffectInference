@@ -36,6 +36,10 @@ extension EffectSymbolTable {
     /// is computed from its callees' declared and heuristic-downward
     /// effects. `multiHop: true` iterates to fixed-point so callers of
     /// upward-inferred functions can themselves be inferred.
+    ///
+    /// A function is inferred `.pure` only once every file has been looked at, as
+    /// it takes every function with its name. A pass that runs out of time
+    /// adds none.
     public mutating func applyBodyInference(
         to sources: [SourceFileSyntax],
         multiHop: Bool = false,
@@ -77,9 +81,11 @@ extension EffectSymbolTable {
         deadline: ContinuousClock.Instant,
         heuristicEffectForCall: (FunctionCallExprSyntax, SourceFileSyntax) -> Effect?
     ) {
+        // Held back until every file has been looked at.
+        var pureBodies = BodyEffectInferrer.InferredBodies()
         for source in sources {
             if ContinuousClock.now >= deadline { return }
-            let inferred = BodyEffectInferrer.inferEffects(in: source) { call in
+            let inferred = BodyEffectInferrer.inferBodies(in: source) { call in
                 if let sig = FunctionSignature.from(call: call) {
                     if isWithdrawn(signature: sig) { return nil }
                     if let declared = effect(for: sig) {
@@ -104,16 +110,27 @@ extension EffectSymbolTable {
                 }
                 return nil
             }
-            for (sig, result) in inferred {
-                guard entriesBySignature[sig]?.effect == nil else { continue }
-                let cappedDepth = min(maxHops, result.depth)
-                let cappedResult = BodyInference(
-                    effect: result.effect, depth: cappedDepth, anchor: result.anchor
-                )
-                // Effects rise monotonically from pass to pass, and a long chain
-                // established earlier isn't shrunk by a later, shorter one.
-                upwardInferredEffects[sig] = upwardInferredEffects[sig]?.merged(with: cappedResult) ?? cappedResult
+            for (sig, result) in inferred.effects where result.effect != .pure {
+                recordUpward(result, for: sig, maxHops: maxHops)
             }
+            pureBodies.addPurity(of: inferred)
         }
+        for (sig, result) in pureBodies.settled {
+            recordUpward(result, for: sig, maxHops: maxHops)
+        }
+    }
+
+    private mutating func recordUpward(
+        _ inference: BodyInference,
+        for signature: FunctionSignature,
+        maxHops: Int
+    ) {
+        guard entriesBySignature[signature]?.effect == nil else { return }
+        let capped = BodyInference(
+            effect: inference.effect, depth: min(maxHops, inference.depth), anchor: inference.anchor
+        )
+        // Effects rise monotonically from pass to pass, and a long chain
+        // established earlier isn't shrunk by a later, shorter one.
+        upwardInferredEffects[signature] = upwardInferredEffects[signature]?.merged(with: capped) ?? capped
     }
 }

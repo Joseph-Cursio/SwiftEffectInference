@@ -100,6 +100,9 @@ public struct BodyInference: Sendable, Equatable {
 class UnannotatedDeclCollector: SourceAccurateSyntaxVisitor {
     let parser: EffectAnnotationParser
 
+    /// The names of the annotated ones that don't declare `pure`.
+    var declaredNotPure: [String] = []
+
     init(parser: EffectAnnotationParser) {
         self.parser = parser
         super.init()
@@ -124,9 +127,12 @@ final class UnannotatedClosureBindingCollector: UnannotatedDeclCollector {
     var bindings: [VariableDeclSyntax] = []
 
     override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        if node.closureInitializer != nil,
-           parser.parseEffect(declaration: node) == nil {
-            bindings.append(node)
+        if node.closureInitializer != nil {
+            if let declared = parser.parseEffect(declaration: node) {
+                if declared != .pure { declaredNotPure += node.bindings.compactMap(\.boundName) }
+            } else {
+                bindings.append(node)
+            }
         }
         return .visitChildren
     }
@@ -139,7 +145,9 @@ final class UnannotatedFunctionCollector: UnannotatedDeclCollector {
     var functions: [FunctionDeclSyntax] = []
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if parser.parseEffect(declaration: node) == nil {
+        if let declared = parser.parseEffect(declaration: node) {
+            if declared != .pure { declaredNotPure.append(node.name.calleeName) }
+        } else {
             functions.append(node)
         }
         return .visitChildren
@@ -152,7 +160,22 @@ final class UnannotatedFunctionCollector: UnannotatedDeclCollector {
 /// an inferred effect as the lattice lub of the effects of its direct
 /// callees. If the body contains a non-idempotent call, the function itself
 /// is inferred non-idempotent; if all calls are observational, the function
-/// is observational; and so on.
+/// is observational; and so on. A call the resolver has no answer for is left
+/// out.
+///
+/// ## When a function is `pure`
+///
+/// `.pure` is the one effect that nothing may be left out of: it is the bottom of
+/// the lattice, so whatever was missed is less safe. It is given only when
+/// `PurityInferrer` finds nothing against the function, every call in it is known
+/// to be pure, default arguments included, and it writes to nothing but its own
+/// variables; `BodyPurityChecker` has the details. The same must go for every
+/// function with its name, as a call could be to any of them. Otherwise the
+/// function has no inferred effect.
+///
+/// Not seen, as in `PurityInferrer`: reading state, what a getter or a subscript
+/// does, a function passed on by its name, and a write through a `var` that
+/// refers to an object from outside.
 ///
 /// ## Precedence in rule lookups
 ///
@@ -194,22 +217,35 @@ public enum BodyEffectInferrer {
     /// when a closer callee determines the lub).
     ///
     /// Functions with one signature share a result, since a call to one of them
-    /// could be a call to any: the lub of what their bodies give.
+    /// could be a call to any: the lub of what their bodies give. They are
+    /// `.pure` only if each of them is, and every other function with the name.
     public static func inferEffects(
         in source: SourceFileSyntax,
         parser: EffectAnnotationParser = EffectAnnotationParser(),
         resolveCalleeEffect: (FunctionCallExprSyntax) -> BodyInference?
     ) -> [FunctionSignature: BodyInference] {
+        inferBodies(in: source, parser: parser, resolveCalleeEffect: resolveCalleeEffect).settled
+    }
+
+    /// `inferEffects(in:parser:resolveCalleeEffect:)` before it is settled which
+    /// signatures are `.pure`, for a caller that has more files to look at.
+    static func inferBodies(
+        in source: SourceFileSyntax,
+        parser: EffectAnnotationParser = EffectAnnotationParser(),
+        resolveCalleeEffect: (FunctionCallExprSyntax) -> BodyInference?
+    ) -> InferredBodies {
         let collector = UnannotatedFunctionCollector(parser: parser)
         collector.walk(source)
 
-        var results: [FunctionSignature: BodyInference] = [:]
+        var bodies = InferredBodies()
         for decl in collector.functions {
             guard let body = decl.body else { continue }
-            let calleeResults = collectResults(in: Syntax(body), resolve: resolveCalleeEffect)
-            guard let inference = combine(calleeResults: calleeResults) else { continue }
-            let signature = FunctionSignature.from(declaration: decl)
-            results[signature] = results[signature]?.merged(with: inference) ?? inference
+            bodies.add(
+                settle(combine(calleeResults: collectResults(in: Syntax(body), resolve: resolveCalleeEffect))) {
+                    PurityInferrer().isPure(decl) && BodyPurityChecker.isPure(decl, resolve: resolveCalleeEffect)
+                },
+                for: .from(declaration: decl)
+            )
         }
 
         // Closure-literal bindings (`let handler = { ... }`) participate
@@ -220,20 +256,27 @@ public enum BodyEffectInferrer {
         let bindingCollector = UnannotatedClosureBindingCollector(parser: parser)
         bindingCollector.walk(source)
         for varDecl in bindingCollector.bindings {
-            guard !isFunctionLocal(varDecl),
-                  let closure = varDecl.closureInitializer,
-                  let signature = FunctionSignature.from(declaration: varDecl) else {
-                continue
+            guard !isFunctionLocal(varDecl), let closure = varDecl.closureInitializer else { continue }
+            let inference = settle(
+                combine(calleeResults: collectResults(in: Syntax(closure.statements), resolve: resolveCalleeEffect))
+            ) {
+                PurityInferrer().isPure(closure) && BodyPurityChecker.isPure(closure, resolve: resolveCalleeEffect)
             }
-            let calleeResults = collectResults(
-                in: Syntax(closure.statements),
-                resolve: resolveCalleeEffect
-            )
-            guard let inference = combine(calleeResults: calleeResults) else { continue }
-            results[signature] = results[signature]?.merged(with: inference) ?? inference
+            if let signature = FunctionSignature.from(declaration: varDecl) {
+                bodies.add(inference, for: signature)
+            } else if inference?.effect != .pure, let name = varDecl.bindings.first?.boundName {
+                bodies.addNotPure(named: [name])
+            }
         }
+        bodies.addNotPure(named: collector.declaredNotPure + bindingCollector.declaredNotPure)
 
-        return results
+        return bodies
+    }
+
+    /// What a body's known calls add up to, unless that is `.pure` and the body
+    /// isn't. `isPure` is asked only then, as it goes through the body again.
+    private static func settle(_ inference: BodyInference?, isPure: () -> Bool) -> BodyInference? {
+        inference?.effect != .pure || isPure() ? inference : nil
     }
 
     private static func combine(calleeResults: [BodyInference]) -> BodyInference? {

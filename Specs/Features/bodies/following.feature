@@ -315,7 +315,7 @@ Feature: Following effects from function to function
     @undecided
     Scenario: How far it gets depends on the order of the files
       What was found in one file is used in the files after it right away. Here pay comes first, and the scenario above
-      has the same functions in one file.
+      has the same functions in one file. Only pure waits until all files have been looked at.
 
       Given the Swift file:
         """swift

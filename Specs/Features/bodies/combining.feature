@@ -68,8 +68,8 @@ Feature: What a function's calls add up to
         | settle   | none       |
         | finish   | idempotent |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/91
-    @wip
+  Rule: A function is pure only if nothing in it says otherwise
+
     Scenario: A function that also prints or changes state isn't pure
       Given the Swift file:
         """swift
@@ -85,6 +85,97 @@ Feature: What a function's calls add up to
         | double   | none   |
         | report   | none   |
         | count    | none   |
+
+    Scenario: One call nothing is known about is enough
+      Known calls that aren't pure still give the function their effect.
+
+      Given the Swift file:
+        """swift
+        /// @lint.effect pure
+        func double(_ number: Int) -> Int { number * 2 }
+        /// @lint.effect observational
+        func note() {}
+
+        func open() { double(2); launch() }
+        func watch() { double(2); note(); launch() }
+        """
+      When the effect of every function is inferred from its body
+      Then the bodies give:
+        | function | effect        |
+        | double   | none          |
+        | note     | none          |
+        | open     | none          |
+        | watch    | observational |
+
+    Scenario: A function can change its own variables, but not what it was given
+      Given the Swift file:
+        """swift
+        /// @lint.effect pure
+        func double(_ number: Int) -> Int { number * 2 }
+
+        func sum() -> Int { var total = 0; total += double(2); return total }
+        func add(to total: inout Int) { total += double(2) }
+        func rename(_ note: Note) { note.size = double(2) }
+        """
+      When the effect of every function is inferred from its body
+      Then the bodies give:
+        | function | effect |
+        | double   | none   |
+        | sum      | pure   |
+        | add      | none   |
+        | rename   | none   |
+
+    Scenario: What keeps PurityInferrer from calling it pure counts here too
+      Given the Swift file:
+        """swift
+        /// @lint.effect pure
+        func double(_ number: Int) -> Int { number * 2 }
+
+        func age() -> Int { double(Date.now.hashValue) }
+        func force(_ number: Int?) -> Int { double(number!) }
+        func check(_ number: Int) throws -> Int { double(number) }
+        """
+      When the effect of every function is inferred from its body
+      Then the bodies give:
+        | function | effect |
+        | double   | none   |
+        | age      | none   |
+        | force    | none   |
+        | check    | none   |
+
+    Scenario: Every function with the same name has to be pure
+      A call to size() could be to either of them, also when they are in different files. It could also be to one with
+      other labels, as a default value or a trailing closure needs none.
+
+      Given the Swift file:
+        """swift
+        /// @lint.effect pure
+        func double(_ number: Int) -> Int { number * 2 }
+
+        struct Box {
+            func size() -> Int { double(2) }
+            func weight() -> Int { double(3) }
+            func height() -> Int { double(5) }
+        }
+        """
+      And another Swift file:
+        """swift
+        struct Page {
+            func size() -> Int { print("x"); return 1 }
+            func weight() -> Int { double(4) }
+            func height(folded: Bool = false) -> Int { launch() }
+        }
+        """
+      When the effect of every function is inferred from its body
+      Then the bodies give:
+        | function | effect |
+        | double   | none   |
+        | size     | none   |
+        | weight   | pure   |
+        | height   | none   |
+        | size     | none   |
+        | weight   | pure   |
+        | height   | none   |
 
   Rule: An effect that was declared comes before a guess
 
