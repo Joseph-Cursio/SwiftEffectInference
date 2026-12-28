@@ -13,9 +13,11 @@ struct CallSiteReceiverTests {
         return try #require(statements.first?.item.as(FunctionCallExprSyntax.self), "\(source) isn't a call")
     }
 
-    @Test("Only a call with nothing in front has no receiver", arguments: [
+    @Test("The receiver is what is in front of the name", arguments: [
         ("send(x)", "send", CallSiteEffectInferrer.Receiver.absent),
-        (".send(x)", "send", .absent),
+        (".send(x)", "send", .implicitType),
+        (".shared.send(x)", "send", .named("shared")),
+        (".make().send(x)", "send", .unnamed),
         ("Mailer.init(x)", "Mailer", .absent),
         ("self.init(x)", "self", .absent),
         ("super.init(x)", "init", .unnamed),
@@ -40,8 +42,9 @@ struct CallSiteReceiverTests {
         #expect(parts.receiver == expected)
     }
 
-    @Test("send is the reducer's only when nothing is in front of it", arguments: [
+    @Test("send is the reducer's only when nothing, or only a dot, is in front of it", arguments: [
         ("send(x)", Effect.idempotent),
+        (".send(x)", .idempotent),
         ("mailer?.send(x)", .nonIdempotent),
         ("mailer!.send(x)", .nonIdempotent),
         ("makeMailer().send(x)", .nonIdempotent),
@@ -56,6 +59,7 @@ struct CallSiteReceiverTests {
 
     @Test("Fluent's verbs need a receiver, and it needs no name", arguments: [
         ("save(on: db)", nil),
+        (".save(on: db)", nil),
         ("user?.save(on: db)", Effect.nonIdempotent),
         ("user!.save(on: db)", .nonIdempotent),
         ("User(name: x).save(on: db)", .nonIdempotent),
@@ -64,6 +68,42 @@ struct CallSiteReceiverTests {
     ])
     func fluentVerbs(source: String, expected: Effect?) throws {
         #expect(CallSiteEffectInferrer.infer(call: try Self.call(source), imports: ["Fluent"]) == expected)
+    }
+
+    @Test("A name after only a dot says nothing about an effect", arguments: [
+        ".update(x)", ".insert(x)", ".sendEmail(to: x)", ".upsert(x)", ".createUser(x)",
+    ])
+    func implicitType(source: String) throws {
+        #expect(CallSiteEffectInferrer.infer(call: try Self.call(source)) == nil)
+    }
+
+    /// The first call written in a branch of a postfix `#if` has no base in the syntax tree.
+    @Test("A call that starts a postfix #if is on what comes before it", arguments: [
+        ("mailer\n#if DEBUG\n.send(x)\n#endif", CallSiteEffectInferrer.Receiver.named("mailer")),
+        ("mailer\n#if DEBUG\n.other()\n#else\n.send(x)\n#endif", .named("mailer")),
+        ("mailer\n#if DEBUG\n.send(x).then(y)?.last\n#endif", .named("mailer")),
+        ("makeMailer()\n#if DEBUG\n.send(x)\n#endif", .unnamed),
+        ("mailer\n#if DEBUG\n#if os(macOS)\n.send(x)\n#endif\n#endif", .unnamed),
+        ("mailer\n#if DEBUG\n.apply(.send(x))\n#endif", .implicitType),
+        ("#if DEBUG\napply(.send(x))\n#endif", .implicitType),
+        ("#if DEBUG\nsend(x)\n#endif", .absent),
+    ])
+    func postfixIf(source: String, expected: CallSiteEffectInferrer.Receiver) throws {
+        let finder = SendFinder(viewMode: .sourceAccurate)
+        finder.walk(Parser.parse(source: source))
+        let call = try #require(finder.call)
+        #expect(CallSiteEffectInferrer.callParts(of: call.calledExpression)?.receiver == expected)
+        let effect: Effect? = expected == .implicitType ? nil : .nonIdempotent
+        #expect(CallSiteEffectInferrer.infer(call: call) == effect)
+    }
+
+    private final class SendFinder: SyntaxVisitor {
+        var call: FunctionCallExprSyntax?
+
+        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            if node.calledExpression.referenceBaseName == "send" { call = node }
+            return .visitChildren
+        }
     }
 
     @Test("An unwrapped receiver keeps its name for the rules that go by it", arguments: [

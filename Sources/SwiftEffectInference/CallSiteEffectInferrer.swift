@@ -303,8 +303,8 @@ public enum CallSiteEffectInferrer {
         // state-transition dispatch, not a mail-sending call. Must fire
         // *before* the bare-name non-idempotent list below, otherwise
         // `send` hits that list first. Exact-match + receiverless only;
-        // `sendEmail`, `mailer.send` and `makeMailer().send` stay non-idempotent.
-        if receiver == .absent,
+        // `sendEmail` and `mailer.send` stay as they are. `.send(.action)` is TCA's.
+        if receiver == .absent || receiver == .implicitType,
            let framework = FrameworkGates.framework(
                forBareNameIdempotentOverride: calleeName
            ),
@@ -329,11 +329,12 @@ public enum CallSiteEffectInferrer {
         receiver: Receiver,
         context: FrameworkContext
     ) -> Inference? {
-        // Bare-name whitelists — now receiver-type gated. If the receiver
+        // Bare-name whitelists — receiver-type gated. If the receiver
         // resolves to a stdlib collection whose (type, method) pair is in
         // the exclusion table, the bare-name match is suppressed. Named
         // and unresolved receivers fall through to the original behaviour.
-        if idempotentNames.contains(calleeName) || nonIdempotentNames.contains(calleeName) {
+        if receiver != .implicitType,
+           idempotentNames.contains(calleeName) || nonIdempotentNames.contains(calleeName) {
             if StdlibIdempotentMutations.isExcluded(
                 receiver: ReceiverShapes.resolve(receiverOf: call),
                 method: calleeName
@@ -368,7 +369,7 @@ public enum CallSiteEffectInferrer {
         // `Model.query(on: db).delete()` are the adopter shapes; a bare
         // `save()` in a module that imports FluentKit is structurally
         // unrelated (top-level free function), so we keep it out.
-        if receiver != .absent,
+        if receiver != .absent, receiver != .implicitType,
            let framework = FrameworkGates.framework(
                forNonIdempotentMethod: calleeName
            ),
@@ -384,7 +385,7 @@ public enum CallSiteEffectInferrer {
         //   - `sending`, `sender`, `publisher`, `appending` (lowercase next)
         //   - `Array.sendAnything` and friends (stdlib-collection receiver)
         // See `matchesNonIdempotentPrefix` for the exact rules.
-        if let prefix = matchesNonIdempotentPrefix(calleeName) {
+        if receiver != .implicitType, let prefix = matchesNonIdempotentPrefix(calleeName) {
             if case .stdlibCollection = ReceiverShapes.resolve(receiverOf: call) {
                 return nil
             }

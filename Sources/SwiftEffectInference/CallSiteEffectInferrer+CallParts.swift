@@ -6,15 +6,17 @@ extension CallSiteEffectInferrer {
 
     /// What a call is made on, as far as its syntax says.
     ///
-    /// `absent` and `unnamed` are kept apart because rules depend on the
-    /// difference: `send(letter)` can be a closure's parameter, and
-    /// `makeMailer().send(letter)` can't.
+    /// The three without a name are kept apart because rules depend on the
+    /// difference: `send(letter)` can be a closure's parameter,
+    /// `makeMailer().send(letter)` can't, and `.send(letter)` makes a value.
     enum Receiver: Equatable {
-        /// Nothing is written in front of the callee: `foo()`, `.foo()`, or a
-        /// constructor, `Foo()` or `Foo.init()`. Also a call that starts a
-        /// postfix `#if`, whose receiver is written before the `#if` and isn't
-        /// looked up.
+        /// Nothing is written in front of the callee: `foo()`, or a constructor,
+        /// `Foo()` or `Foo.init()`.
         case absent
+        /// Only a dot is: `.foo()`. The type comes from the context, and the call
+        /// gives a value of it: an enum case, or a static function that makes one. So
+        /// its name, as in `.update(note)`, says nothing about an effect.
+        case implicitType
         /// A receiver with a name to go by: `x.foo()`, `a.x.foo()`, `x?.foo()`.
         case named(String)
         /// A receiver without a name of its own: `make().foo()`, `xs[0].foo()`.
@@ -30,7 +32,9 @@ extension CallSiteEffectInferrer {
     /// Extracts the callee's name and the receiver from a call's
     /// called-expression.
     ///
-    /// - `foo()` → `("foo", .absent)`, and so does `.foo()`
+    /// - `foo()` → `("foo", .absent)`
+    /// - `.foo()` → `("foo", .implicitType)`, unless it starts a postfix `#if`:
+    ///   then the receiver is what is written before the `#if`
     /// - `x.foo()` → `("foo", .named("x"))`
     /// - `x?.foo()`, `x!.foo()` → `("foo", .named("x"))`
     /// - `a.b.foo()` → `("foo", .named("b"))` — the *immediate-parent* segment of
@@ -56,7 +60,7 @@ extension CallSiteEffectInferrer {
         if let member = expr.as(MemberAccessExprSyntax.self) {
             let callee = member.declName.baseName.calleeName
             guard let base = member.base else {
-                return (callee, .absent)
+                return (callee, receiver(beforePostfixIfOf: member) ?? .implicitType)
             }
             // `Type.init(...)` — treat the explicit-initializer form as
             // semantically identical to `Type(...)`. Without this normalisation
@@ -69,6 +73,28 @@ extension CallSiteEffectInferrer {
             return (callee, receiver(from: base))
         }
         return nil
+    }
+
+    /// The receiver of a member access without a base that starts a branch of a
+    /// postfix `#if`, or `nil` when `member` doesn't:
+    ///
+    ///     mailer
+    ///     #if DEBUG
+    ///         .send(letter)
+    ///     #endif
+    private static func receiver(beforePostfixIfOf member: MemberAccessExprSyntax) -> Receiver? {
+        // Up the chain that `member` starts, to the branch it is all of.
+        var node = Syntax(member)
+        while let parent = node.parent, !parent.is(IfConfigClauseSyntax.self) {
+            // Anywhere but at the start of the chain, `node` is something else's part.
+            guard parent.is(ExprSyntax.self), parent.position == node.position else { return nil }
+            node = parent
+        }
+        let enclosing = node.parent?.parent?.parent?.parent
+        guard let postfix = enclosing?.as(PostfixIfConfigExprSyntax.self) else { return nil }
+        if let base = postfix.base { return receiver(from: base) }
+        // One postfix `#if` inside another. What it is on is further out.
+        return .unnamed
     }
 
     /// The receiver that `base`, the expression in front of the callee's dot, is.

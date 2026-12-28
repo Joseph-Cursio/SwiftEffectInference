@@ -123,21 +123,27 @@ Feature: Guessing a call's effect from its name
         | list.remove  | none   |
         | cart.add     | none   |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/82
-    @wip
     Scenario: An enum case with the same name only builds a value
+      With its type in front, it can't be told from a static function that does something, such as User.create(name).
+
       Given the Swift file:
         """swift
         apply(.update(note))
         apply(.insert(note))
+        apply(.sendEmail(letter))
+        apply(Change.update(note))
         """
       When the effect of every call is inferred
       Then the calls are:
-        | call    | effect |
-        | apply   | none   |
-        | .update | none   |
-        | apply   | none   |
-        | .insert | none   |
+        | call          | effect        |
+        | apply         | none          |
+        | .update       | none          |
+        | apply         | none          |
+        | .insert       | none          |
+        | apply         | none          |
+        | .sendEmail    | none          |
+        | apply         | none          |
+        | Change.update | nonIdempotent |
 
   Rule: A name that promises the same result every time is idempotent
 
