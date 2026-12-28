@@ -87,7 +87,7 @@ final class CaptureMutationChecker: SourceAccurateSyntaxVisitor {
 
     /// The folded form — present when the tree has been through an `OperatorTable`.
     override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-        guard isAssignment(node.operator) else { return .visitChildren }
+        guard Self.isAssignment(node.operator) else { return .visitChildren }
         refuteIfCaptured(node.leftOperand)
         return .visitChildren
     }
@@ -98,7 +98,7 @@ final class CaptureMutationChecker: SourceAccurateSyntaxVisitor {
     override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let elements = Array(node.elements)
         for (index, element) in elements.enumerated()
-        where index > 0 && isAssignment(element) {
+        where index > 0 && Self.isAssignment(element) {
             refuteIfCaptured(elements[index - 1])
         }
         return .visitChildren
@@ -148,11 +148,11 @@ final class CaptureMutationChecker: SourceAccurateSyntaxVisitor {
     ]
 
     /// `=`, and the compound forms (`+=`, `-=`, …) — all of which write to the left-hand side.
-    func isAssignment(_ operatorExpr: ExprSyntax) -> Bool {
+    static func isAssignment(_ operatorExpr: ExprSyntax) -> Bool {
         if operatorExpr.is(AssignmentExprSyntax.self) { return true }
         guard let binary = operatorExpr.as(BinaryOperatorExprSyntax.self) else { return false }
         return binary.operator.text.hasSuffix("=")
-            && !Self.comparisons.contains(binary.operator.text)
+            && !comparisons.contains(binary.operator.text)
     }
 
     /// The base identifier a write ultimately goes through: `a` in `a`, `a.b`, `a[0].b`, `a?.b`, `a!.b`

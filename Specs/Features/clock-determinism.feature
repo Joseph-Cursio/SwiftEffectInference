@@ -70,6 +70,46 @@ Feature: Clocks a function reads on its own
         | later    |       |
         | decoded  |       |
 
+    Scenario Outline: Other ways to read the time now: <read>
+      Given the Swift file:
+        """swift
+        <function>
+        """
+      When clock reads are looked for in every function
+      Then the clock reads are:
+        | function | reads  |
+        | f        | <read> |
+
+      Examples:
+        | read                                | function                                                                           |
+        | .now                                | func f(_ date: Date) -> Bool { date < .now }                                       |
+        | .now                                | func f(_ queue: Queue) { queue.asyncAfter(deadline: .now() + 1) {} }               |
+        | timeIntervalSinceNow                | func f(_ date: Date) -> Double { date.timeIntervalSinceNow }                       |
+        | isDateInToday                       | func f(_ date: Date, _ days: Calendar) -> Bool { days.isDateInToday(date) }        |
+        | Date.timeIntervalSinceReferenceDate | func f() -> Double { Date.timeIntervalSinceReferenceDate }                         |
+        | DateInterval()                      | func f() -> DateInterval { DateInterval() }                                        |
+        | secondsFromGMT                      | func f(_ zone: TimeZone) -> Int { zone.secondsFromGMT() }                          |
+        | formatted(.relative)                | func f(_ date: Date) -> String { date.formatted(.relative(presentation: .named)) } |
+
+    Scenario: The same names where they read nothing
+      A pattern can name an enum's case called now, a parameter can have any name, a date's own
+      timeIntervalSinceReferenceDate is that date, and some calls are given their instant.
+
+      Given the Swift file:
+        """swift
+        func isDue(_ strategy: Strategy) -> Bool { switch strategy { case .now: true; default: false } }
+        func isPast(timeIntervalSinceNow: Double) -> Bool { timeIntervalSinceNow < 0 }
+        func age(_ date: Date) -> Double { date.timeIntervalSinceReferenceDate }
+        func offset(_ zone: TimeZone, on date: Date) -> Int { zone.secondsFromGMT(for: date) }
+        """
+      When clock reads are looked for in every function
+      Then the clock reads are:
+        | function | reads |
+        | isDue    |       |
+        | isPast   |       |
+        | age      |       |
+        | offset   |       |
+
     Scenario: Making a clock is what counts, not using it
       A clock that is made here and one that is passed in are used in the same way, so the use can't tell them apart.
 
@@ -216,25 +256,3 @@ Feature: Clocks a function reads on its own
         | closure | reads  |
         | stamped | Date() |
         | sorted  |        |
-
-  Rule: Some reads aren't seen yet
-
-    # PurityInferrer refutes each of these for the read:
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/106
-    @wip
-    Scenario Outline: The time now, written as <read>
-      Given the Swift file:
-        """swift
-        <function>
-        """
-      When clock reads are looked for in every function
-      Then the clock reads are:
-        | function | line |
-        | f        | 1    |
-
-      Examples:
-        | read                                | function                                                                    |
-        | .now                                | func f(_ date: Date) -> Bool { date < .now }                                |
-        | timeIntervalSinceNow                | func f(_ date: Date) -> Double { date.timeIntervalSinceNow }                |
-        | isDateInToday                       | func f(_ date: Date, _ days: Calendar) -> Bool { days.isDateInToday(date) } |
-        | Date.timeIntervalSinceReferenceDate | func f() -> Double { Date.timeIntervalSinceReferenceDate }                  |

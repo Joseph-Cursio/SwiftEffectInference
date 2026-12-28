@@ -10,7 +10,7 @@ import SwiftSyntax
 public struct AmbientTimeWitness: Sendable, Equatable {
 
     /// The ambient source as written — `"Date()"`, `"ContinuousClock()"`,
-    /// `"Task.sleep"`, `"CFAbsoluteTimeGetCurrent()"`.
+    /// `"Task.sleep"`, `"CFAbsoluteTimeGetCurrent()"`, `".now"`, `"isDateInToday"`.
     public let marker: String
 
     /// Where the marker starts, for a consumer that converts to line/column.
@@ -34,12 +34,19 @@ private final class AmbientTimeCollector: SourceAccurateSyntaxVisitor {
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         guard witness == nil else { return .skipChildren }
+        if let read = UnspelledClockReads.read(of: node) { return record(read) }
         return record(NondeterminismSources.source(of: node))
     }
 
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
         guard witness == nil else { return .skipChildren }
         return record(NondeterminismSources.source(of: node))
+    }
+
+    /// Every name in the body, whether it is used alone, as a member or in a key path.
+    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        guard witness == nil else { return .skipChildren }
+        return UnspelledClockReads.read(at: node).map(record) ?? .visitChildren
     }
 
     /// Every time-related kind refutes; the rest are discarded. A `UUID()` or a
@@ -59,6 +66,11 @@ private final class AmbientTimeCollector: SourceAccurateSyntaxVisitor {
     private func record(_ source: NondeterminismSource?) -> SyntaxVisitorContinueKind {
         guard let source, Self.refutingKinds.contains(source.kind) else { return .visitChildren }
         witness = AmbientTimeWitness(marker: source.marker, position: source.position)
+        return .skipChildren
+    }
+
+    private func record(_ read: UnspelledClockReads.Read) -> SyntaxVisitorContinueKind {
+        witness = AmbientTimeWitness(marker: read.marker, position: read.position)
         return .skipChildren
     }
 }
@@ -113,6 +125,11 @@ private final class AmbientTimeCollector: SourceAccurateSyntaxVisitor {
 /// The same classifier answers SwiftProjectLint's `nonInjectedNondeterminism`
 /// rule, which is what keeps a clock-reading expression from meaning one thing
 /// to the linter and another to the oracle.
+///
+/// The exception is the reads in `UnspelledClockReads`: those that don't spell
+/// their type, such as `date < .now` and `calendar.isDateInToday(date)`, and a few
+/// that do but that the shared classifier doesn't know, such as `DateInterval()`.
+/// It says why they aren't in the shared classifier.
 ///
 /// ## Precision, and why it does not contradict `PurityInferrer`'s crudeness
 ///
