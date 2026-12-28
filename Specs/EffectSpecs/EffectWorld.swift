@@ -61,6 +61,9 @@ final class EffectWorld {
     var recognition = EffectAnnotationParser.AttributeRecognition.default
     /// What `When the annotations are read` found, one answer for each function and variable, in the order of the file.
     private(set) var declared: [DeclaredAnswer]?
+    /// What `When the doc comments are read` found, one answer for each function and variable, in the order of the
+    /// file.
+    var docComments: [DocComment]?
 
     /// The frameworks `Given only the rules for {string} are turned on` names, or nil for all of them.
     var enabledFrameworks: Set<String>?
@@ -72,6 +75,13 @@ final class EffectWorld {
     var bodies: [BodyAnswer]?
     /// The table that `When the symbol table is built` or a step about bodies made.
     var table: EffectSymbolTable?
+
+    /// What `When captured writes are looked for in every closure` found, one answer for each, in the order of the
+    /// file.
+    var capturedWrites: [CapturedWrite]?
+    /// What `When clock reads are looked for in every function` found, or the same step for variables or closures, one
+    /// answer for each, in the order of the file.
+    var clockReads: (subject: ClockSubject, answers: [ClockAnswer])?
 
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the library
     /// would judge the repaired code, not the code the scenario shows.
@@ -151,12 +161,11 @@ final class EffectWorld {
                     isClockDeterministic: parser.isClockDeterministic(declaration: function)
                 )
             }
-            guard let variable = declaration.as(VariableDeclSyntax.self),
-                  let pattern = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else {
-                throw StepFailure("A declaration has no name for the table: \(declaration)")
+            guard let variable = declaration.as(VariableDeclSyntax.self) else {
+                throw StepFailure("A declaration is neither a function nor a variable: \(declaration)")
             }
             return DeclaredAnswer(
-                name: pattern.identifier.text,
+                name: try Self.name(of: variable),
                 effect: parser.parseEffect(declaration: variable),
                 isUnknown: parser.declaresUnknownEffect(declaration: variable),
                 isClockDeterministic: parser.isClockDeterministic(declaration: variable)
@@ -236,7 +245,7 @@ final class EffectWorld {
     }
 
     /// Every closure in `file`, in the order of the file.
-    private static func closures(in file: SourceFileSyntax) -> [ClosureExprSyntax] {
+    static func closures(in file: SourceFileSyntax) -> [ClosureExprSyntax] {
         let finder = SyntaxFinder.Closures(viewMode: .sourceAccurate)
         finder.walk(file)
         return finder.closures
@@ -258,8 +267,16 @@ final class EffectWorld {
         throw StepFailure("Some accessors belong to no named property or subscript: \(accessor)")
     }
 
+    /// The name of `variable`, or of the first when it declares several.
+    static func name(of variable: VariableDeclSyntax) throws -> String {
+        guard let pattern = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else {
+            throw StepFailure("A variable has no name for the table: \(variable)")
+        }
+        return pattern.identifier.text
+    }
+
     /// The name of the innermost constant whose value `closure` is in: `sorted`, for `let sorted = items.sorted { … }`.
-    private static func name(of closure: ClosureExprSyntax) throws -> String {
+    static func name(of closure: ClosureExprSyntax) throws -> String {
         var ancestor = closure.parent
         while let node = ancestor {
             if let pattern = node.as(PatternBindingSyntax.self)?.pattern.as(IdentifierPatternSyntax.self) {

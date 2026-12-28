@@ -37,6 +37,8 @@ These look like gaps in the code rather than in the docs. Each was checked by ru
 - **An enum case named like a verb is a call of it.** `.update(note)` is non-idempotent, though it only builds a value. Spec: call-sites/names.feature. (#82) **Fixed:** a name after only a dot is no longer taken for a verb. The names a framework import marks idempotent, such as Fluent's `filter`, still are guessed there. With the type in front, `Change.update(note)` can't be told from a static function, and is still guessed.
 - **A reason that changes from run to run.** With both Hummingbird and Vapor imported, the reason for `parameters.get` names one of them at random. (#83)
 - **Names on no list are judged pure**, `debugPrint`, `shuffle()`, `SystemRandomNumberGenerator` and `ProcessInfo` among them, though the marker sets err toward flagging. The module knows several of them already, but only as names that keep a `Date` written as a type refuting (`DateInertnessChecker+Vocabulary.swift`). Found while writing markers.feature, which has them as `@wip` rows. (#70)
+- **`ClockDeterminismRefuter` misses clock reads that `PurityInferrer` refutes**, such as `.now` without its type and `timeIntervalSinceNow`, though its doc says that a missed read is the unsound direction. Spec: clock-determinism.feature, tagged `@wip`. (#106)
+- **`Task.sleep(for:clock: .continuous)` counts as a sleep on an injected clock.** The doc of `NondeterminismSources` says that a call which is given its clock is reproducible, but `.continuous` and `.suspending` are the system's own. Spec: clock-determinism.feature, tagged `@wip`. (#107)
 
 ## Where the docs overstate or are out of date
 
