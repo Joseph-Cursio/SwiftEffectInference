@@ -1,32 +1,75 @@
+import SwiftSyntax
+
 // MARK: - Receiver shapes and name lexicon
 
 extension CallSiteEffectInferrer {
 
-    /// Receiver-shape test shared by the logger/metric/codec heuristics:
-    /// lowercases `name` and reports whether it *contains* any of `needles`
-    /// as a substring. The substring (not exact-match) policy is what lets
-    /// suffixed variants — `requestLogger`, `activeRequestMeter` — qualify.
-    /// `needles` must already be lowercased.
-    static func isReceiver(_ name: String, matchingAnyOf needles: [String]) -> Bool {
-        let lowered = name.lowercased()
-        return needles.contains { lowered.contains($0) }
+    /// Whether one of the words that `name` is made of is in `words`, which are lowercase. The
+    /// logger, metric and codec rules share this.
+    ///
+    /// A whole word counts wherever it stands, so `requestLogger` and `logHandler` are loggers. Part of
+    /// a word doesn't: `dialog` isn't a logger, nor is `parameter` a meter. What the word means can't be
+    /// told, so `logInForm` still counts.
+    static func isReceiver(_ name: String, namedByAnyOf words: Set<String>) -> Bool {
+        self.words(in: name).contains { words.contains($0) }
     }
 
-    /// Matches `logger`, `Logger`, `log`, `Log`, `os_log`, plus suffixed
-    /// variants like `requestLogger`, `rootLogger`, etc. Kept conservative —
-    /// the receiver name must *literally* contain "log" (case-insensitive)
-    /// as a substring. Intentionally loose on casing but tight on structure.
+    /// The words of an identifier, in lowercase: `os_log` is "os" and "log", `requestLogger2` is
+    /// "request" and "logger", and `HTTPLogHandler` is "http", "log" and "handler".
+    static func words(in name: String) -> [String] {
+        var words: [String] = []
+        var word = ""
+        var previous: Character?
+        let characters = Array(name)
+        for (index, character) in characters.enumerated() {
+            let next = index + 1 < characters.count ? characters[index + 1] : nil
+            // A capital starts a word, unless it follows another. Then it does only if a lowercase
+            // letter comes next: the L of `OSLog`.
+            let startsWord = character.isUppercase
+                && (previous?.isUppercase != true || next?.isLowercase == true)
+            if startsWord || !character.isLetter, !word.isEmpty {
+                words.append(word)
+                word = ""
+            }
+            if character.isLetter { word += character.lowercased() }
+            previous = character
+        }
+        return word.isEmpty ? words : words + [word]
+    }
+
+    /// `logger`, `Log`, `os_log`, `requestLogger` and the like. `oslog` and `syslog` are the system's
+    /// own loggers, written as one word. Any other compound in lowercase, such as `applog`, looks the
+    /// same as `catalog`, and is missed.
     static func isLoggerReceiver(_ name: String) -> Bool {
-        isReceiver(name, matchingAnyOf: ["log"])
+        isReceiver(name, namedByAnyOf: loggerWords)
+    }
+
+    private static let loggerWords: Set<String> = ["log", "logger", "logging", "oslog", "syslog"]
+
+    /// The logger that `call` is made on, as a reason names it, or `nil` if its receiver, whose name is
+    /// `name`, doesn't look like one.
+    ///
+    /// Categories are often members of a logger's type: `Logger.login.error("x")`, or `Log.shared`. So
+    /// a lowercase member counts if the last word of its type's name is a logger's. A value's member,
+    /// as in `logger.store.info("x")`, is something else, and so is a nested type's: `Logger.Level.info`
+    /// is a value.
+    static func loggerReceiver(of call: FunctionCallExprSyntax, named name: String) -> String? {
+        if isLoggerReceiver(name) { return name }
+        guard name.first(where: \.isLetter)?.isLowercase == true,
+              let base = call.calledExpression.as(MemberAccessExprSyntax.self)?.base,
+              let type = unwrapped(base).as(MemberAccessExprSyntax.self)?.base?.referenceBaseName,
+              type.first(where: \.isLetter)?.isUppercase == true,
+              let last = words(in: type).last, loggerWords.contains(last) else { return nil }
+        return "\(type).\(name)"
     }
 
     /// Matches swift-metrics primitive receivers and conventional siblings.
     /// `counter`, `Counter`, `gauge`, `meter`, `timer`, `recorder`, plus
-    /// suffixed variants (`activeRequestMeter`, `requestCounter`, etc.).
+    /// longer names with one of these words (`activeRequestMeter`, `requestCounter`, etc.).
     /// Round-12 follow-on — observationally absorbs metric mutations the
     /// same way the logger path absorbs log emissions.
     static func isMetricReceiver(_ name: String) -> Bool {
-        isReceiver(name, matchingAnyOf: ["counter", "gauge", "meter", "timer", "recorder"])
+        isReceiver(name, namedByAnyOf: ["counter", "gauge", "meter", "timer", "recorder"])
     }
 
     static let metricObservationMethods: Set<String> = [
@@ -36,12 +79,11 @@ extension CallSiteEffectInferrer {
         "startTimer",
     ]
 
-    /// Matches Foundation/SwiftNIO codec receivers. Conservative: receiver
-    /// name must end with or contain `Decoder` / `Encoder` (case-insensitive
-    /// via lowercasing the whole name). Silences codec instances like
+    /// Matches Foundation/SwiftNIO codec receivers. Conservative: one of the
+    /// name's words must be `decoder` or `encoder`, in any case. Silences codec instances like
     /// `decoder.decode(...)` without needing a full type resolver.
     static func isCodecReceiver(_ name: String) -> Bool {
-        isReceiver(name, matchingAnyOf: ["decoder", "encoder"])
+        isReceiver(name, namedByAnyOf: ["decoder", "encoder"])
     }
 
     static let codecMethods: Set<String> = [
