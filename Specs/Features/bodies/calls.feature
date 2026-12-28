@@ -126,8 +126,6 @@ Feature: Which calls count towards a function's effect
         | other      | nonIdempotent |
         | chosen     | nonIdempotent |
 
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/88
-    @wip
     Scenario: Other spellings of a task don't count either
       Given the Swift file:
         """swift
@@ -137,14 +135,16 @@ Feature: Which calls count towards a function's effect
         func spelled() { Task.init { charge() } }
         func typed() { Task<Void, Never> { charge() } }
         func immediate() { Task.immediate { charge() } }
+        func other() { Report.init { charge() } }
         """
       When the effect of every function is inferred from its body
       Then the bodies give:
-        | function  | effect |
-        | charge    | none   |
-        | spelled   | none   |
-        | typed     | none   |
-        | immediate | none   |
+        | function  | effect        |
+        | charge    | none          |
+        | spelled   | none          |
+        | typed     | none          |
+        | immediate | none          |
+        | other     | nonIdempotent |
 
     # Should these be left out like Task { }? And withTaskGroup, which waits for its tasks, counted?
     # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/93

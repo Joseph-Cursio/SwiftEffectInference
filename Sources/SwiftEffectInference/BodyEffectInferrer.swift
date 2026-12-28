@@ -204,7 +204,8 @@ final class UnannotatedFunctionCollector: UnannotatedDeclCollector {
 /// Same as the rule visitors: body analysis stops at `Task { }`,
 /// `withTaskGroup`, `Task.detached`, SwiftUI `.task { }`. Calls inside
 /// those boundaries are in a different retry context and do not propagate
-/// their effects to the enclosing function.
+/// their effects to the enclosing function. `Task.init { }`,
+/// `Task<Void, Never> { }` and `Task.immediate { }` are spellings of `Task { }`.
 public enum BodyEffectInferrer {
 
     /// Computes upward-inferred effects for every un-annotated function in
@@ -344,16 +345,31 @@ public enum BodyEffectInferrer {
         var node = Syntax(closure).parent
         while let current = node {
             if let call = current.as(FunctionCallExprSyntax.self) {
-                if let name = call.calledExpression.referenceBaseName,
-                   escapingCalleeNames.contains(name) {
-                    return true
-                }
-                return false
+                return startsTask(call.calledExpression)
             }
             node = current.parent
         }
         return false
     }
+
+    /// Whether a call of `callee` runs its closure in a task of its own:
+    /// `Task { }`, or one of its other spellings, such as `Task.init { }` and
+    /// `Task<Void, Never> { }`.
+    private static func startsTask(_ callee: ExprSyntax) -> Bool {
+        let called = withoutGenericArguments(callee)
+        guard let name = called.referenceBaseName else { return false }
+        if escapingCalleeNames.contains(name) { return true }
+        guard taskMemberNames.contains(name),
+              let base = called.as(MemberAccessExprSyntax.self)?.base else { return false }
+        return withoutGenericArguments(base).referenceBaseName == "Task"
+    }
+
+    private static func withoutGenericArguments(_ expression: ExprSyntax) -> ExprSyntax {
+        expression.as(GenericSpecializationExprSyntax.self)?.expression ?? expression
+    }
+
+    /// Members of `Task` that start one, with names that say little without it.
+    private static let taskMemberNames: Set<String> = ["init", "immediate", "immediateDetached"]
 
     private static let escapingCalleeNames: Set<String> = [
         "Task",

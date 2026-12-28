@@ -178,6 +178,44 @@ struct BodyEffectInferrerTests {
         #expect(inferred[sig("launch")] == nil)
     }
 
+    @Test("every spelling of a task is an escaping closure", arguments: [
+        "Task { saveRecord() }",
+        "Task(priority: .high) { saveRecord() }",
+        "Task.init { saveRecord() }",
+        "Task.init(operation: { saveRecord() })",
+        "Task<Void, Never> { saveRecord() }",
+        "Task<Void, Never>.init { saveRecord() }",
+        "Task<Void, Never>(priority: .high) { saveRecord() }",
+        "Task<Void, Never>.detached { saveRecord() }",
+        "Task.immediate { saveRecord() }",
+        "Task<Void, Never>.immediate(priority: .high) { saveRecord() }",
+        "Task.immediateDetached { saveRecord() }",
+        "_Concurrency.Task<Void, Never>.init { saveRecord() }",
+    ])
+    func taskSpellings(task: String) {
+        let map = ["saveRecord": anchor(.nonIdempotent), "logSomething": anchor(.pure)]
+        #expect(infer("func launch() { \(task) }", resolving: map)[sig("launch")] == nil)
+        // Leaving the task out doesn't make the function pure.
+        #expect(infer("func launch() { logSomething(); \(task) }", resolving: map)[sig("launch")] == nil)
+        // What comes after it still counts.
+        let after = infer("func launch() { \(task); saveRecord() }", resolving: map)
+        #expect(after[sig("launch")]?.effect == .nonIdempotent)
+    }
+
+    @Test("a task's member names say nothing on another type, or on none", arguments: [
+        "Report.init { saveRecord() }",
+        "Report<Task>.init { saveRecord() }",
+        "Task.Report.init { saveRecord() }",
+        "self.init { saveRecord() }",
+        "view.immediate { saveRecord() }",
+        "immediate { saveRecord() }",
+        "Report<Void> { saveRecord() }",
+    ])
+    func otherOwnersOfTaskMembers(call: String) {
+        let inferred = infer("func launch() { \(call) }", resolving: ["saveRecord": anchor(.nonIdempotent)])
+        #expect(inferred[sig("launch")]?.effect == .nonIdempotent)
+    }
+
     @Test("a non-escaping closure body is walked inline")
     func nonEscapingClosureBodyIsWalked() {
         let inferred = infer("""
