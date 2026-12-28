@@ -61,6 +61,9 @@ final class EffectWorld {
     var recognition = EffectAnnotationParser.AttributeRecognition.default
     /// What `When the annotations are read` found, one answer for each function and variable, in the order of the file.
     private(set) var declared: [DeclaredAnswer]?
+    /// What `When the doc comments are read` found, one answer for each function and variable, in the order of the
+    /// file.
+    var docComments: [DocComment]?
 
     /// The frameworks `Given only the rules for {string} are turned on` names, or nil for all of them.
     var enabledFrameworks: Set<String>?
