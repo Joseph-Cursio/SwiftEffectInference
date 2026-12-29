@@ -26,9 +26,11 @@ Feature: What counts as a side effect or as nondeterminism
         | f        | refuted | references the side-effect marker `<marker>` |
 
       Examples: Printing and logging
-        | marker | code       |
-        | print  | print("x") |
-        | NSLog  | NSLog("x") |
+        | marker | code               |
+        | print  | print("x")         |
+        | fputs  | fputs("x", stderr) |
+        | NSLog  | NSLog("x")         |
+        | os_log | os_log("x")        |
 
       Examples: Files
         | marker                               | code                                             |
@@ -41,6 +43,12 @@ Feature: What counts as a side effect or as nondeterminism
         | checkPromisedItemIsReachable         | _ = try? url.checkPromisedItemIsReachable()      |
         | startAccessingSecurityScopedResource | _ = url.startAccessingSecurityScopedResource()   |
         | stopAccessingSecurityScopedResource  | url.stopAccessingSecurityScopedResource()        |
+
+      Examples: This process
+        | marker   | code                            |
+        | setenv   | _ = setenv("LEVEL", "debug", 1) |
+        | unsetenv | _ = unsetenv("LEVEL")           |
+        | usleep   | _ = usleep(500)                 |
 
       Examples: The network, preferences, queues and other processes
         | marker              | code                                              |
@@ -137,24 +145,40 @@ Feature: What counts as a side effect or as nondeterminism
         | marker                   | code                                 |
         | Date                     | use(Date())                          |
         | CFAbsoluteTimeGetCurrent | use(CFAbsoluteTimeGetCurrent())      |
+        | CACurrentMediaTime       | use(CACurrentMediaTime())            |
+        | clock_gettime_nsec_np    | use(clock_gettime_nsec_np(clockID))  |
         | timeIntervalSinceNow     | use(due.timeIntervalSinceNow)        |
         | isDateInToday            | use(calendar.isDateInToday(due))     |
         | isDateInYesterday        | use(calendar.isDateInYesterday(due)) |
         | isDateInTomorrow         | use(calendar.isDateInTomorrow(due))  |
 
       Examples: Random numbers and fresh identifiers
-        | marker             | code                       |
-        | random             | use(Int.random(in: 1...6)) |
-        | randomElement      | use(cards.randomElement()) |
-        | shuffled           | use(cards.shuffled())      |
-        | arc4random         | use(arc4random())          |
-        | arc4random_uniform | use(arc4random_uniform(6)) |
-        | drand48            | use(drand48())             |
-        | UUID               | use(UUID())                |
+        | marker                      | code                                                 |
+        | random                      | use(Int.random(in: 1...6))                           |
+        | randomElement               | use(cards.randomElement())                           |
+        | shuffled                    | use(cards.shuffled())                                |
+        | SystemRandomNumberGenerator | var dice = SystemRandomNumberGenerator(); use(&dice) |
+        | sharedRandom                | use(GKRandomSource.sharedRandom().nextInt())         |
+        | arc4random                  | use(arc4random())                                    |
+        | arc4random_uniform          | use(arc4random_uniform(6))                           |
+        | arc4random_buf              | arc4random_buf(&bytes, 16)                           |
+        | drand48                     | use(drand48())                                       |
+        | getentropy                  | _ = getentropy(&bytes, 16)                           |
+        | SecRandomCopyBytes          | _ = SecRandomCopyBytes(nil, 16, &bytes)              |
+        | UUID                        | use(UUID())                                          |
 
-      Examples: The user's settings
-        | marker              | code                                       |
-        | autoupdatingCurrent | use(Locale.autoupdatingCurrent.identifier) |
+      Examples: The user and the user's settings
+        | marker                 | code                                       |
+        | autoupdatingCurrent    | use(Locale.autoupdatingCurrent.identifier) |
+        | NSUserName             | use(NSUserName())                          |
+        | NSFullUserName         | use(NSFullUserName())                      |
+        | NSHomeDirectory        | use(NSHomeDirectory())                     |
+        | NSHomeDirectoryForUser | use(NSHomeDirectoryForUser("sam"))         |
+        | NSTemporaryDirectory   | use(NSTemporaryDirectory())                |
+
+      Examples: The environment of the process
+        | marker | code                |
+        | getenv | use(getenv("HOME")) |
 
     Scenario: The arguments aren't read, so a call that always gives the same answer refutes too
       Given the Swift file:
@@ -285,6 +309,156 @@ Feature: What counts as a side effect or as nondeterminism
         | source   | pure    |                                                  |
         | property | pure    |                                                  |
         | strategy | pure    |                                                  |
+
+  Rule: Some names count only in the form that has the effect
+
+    Packages have their own functions called dump, sleep and time, and their own properties called main and arguments.
+    So these names count only where they are written as the library's. debugPrint counts everywhere, except where it
+    writes to a string.
+
+    Scenario Outline: <code> is a side effect
+      Given the Swift file:
+        """swift
+        func f() { <code> }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function | verdict | reason                                       |
+        | f        | refuted | references the side-effect marker `<marker>` |
+
+      Examples:
+        | code                                   | marker       |
+        | debugPrint("x")                        | debugPrint   |
+        | puts("x")                              | puts         |
+        | dump(cart)                             | dump         |
+        | dump(cart, name: "cart", maxDepth: 2)  | dump         |
+        | use(readLine())                        | readLine     |
+        | use(readLine(strippingNewline: false)) | readLine     |
+        | unlink(path)                           | unlink       |
+        | sleep(1)                               | sleep        |
+        | Darwin.sleep(1)                        | sleep        |
+        | Thread.sleep(forTimeInterval: 1)       | Thread.sleep |
+        | Logger().info("x")                     | Logger       |
+        | Logger(label: "shop").error("x")       | Logger       |
+        | let log = Logger(); log.info("x")      | Logger       |
+
+    Scenario Outline: <code> is nondeterminism
+      Given the Swift file:
+        """swift
+        func f() { <code> }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function | verdict | reason                                          |
+        | f        | refuted | references the nondeterminism marker `<marker>` |
+
+      Examples:
+        | code                                      | marker                  |
+        | deck.shuffle()                            | shuffle()               |
+        | use(time(nil))                            | time()                  |
+        | time(&now)                                | time()                  |
+        | use(rand())                               | rand()                  |
+        | use(ProcessInfo.processInfo.environment)  | ProcessInfo.processInfo |
+        | use(ProcessInfo.processInfo.systemUptime) | ProcessInfo.processInfo |
+        | use(ProcessInfo().hostName)               | ProcessInfo()           |
+        | read(.processInfo)                        | .processInfo            |
+        | use(Bundle.main.bundleIdentifier)         | Bundle.main             |
+        | use(text("title", bundle: .main))         | Bundle.main             |
+        | use(CommandLine.arguments)                | CommandLine.arguments   |
+        | use(CommandLine.argc)                     | CommandLine.argc        |
+        | use(CommandLine.unsafeArgv)               | CommandLine.unsafeArgv  |
+
+    Scenario: The same names, used for something else
+      Given the Swift file:
+        """swift
+        func isHot(_ state: ProcessInfo.ThermalState) -> Bool { state == ProcessInfo.ThermalState.critical }
+        func title(_ bundle: Bundle) -> String { bundle.main.title }
+        func flags(_ call: Call) -> [String] { call.arguments }
+        func deal(_ deck: inout [Int], _ dice: inout Seeded) { deck.shuffle(using: &dice) }
+        func isShuffle(_ mode: Mode) -> Bool { mode == .shuffle }
+        func hours(_ entry: Entry) -> Int { entry.time(in: .hours) }
+        func calls(_ options: Options) -> Int { options.puts.count }
+        func next(_ reader: Reader) -> String? { reader.readLine() }
+        func logger() -> Logger { Logger(label: "shop") }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function  | verdict |
+        | isHot     | pure    |
+        | title     | pure    |
+        | flags     | pure    |
+        | deal      | pure    |
+        | isShuffle | pure    |
+        | hours     | pure    |
+        | calls     | pure    |
+        | next      | pure    |
+        | logger    | pure    |
+
+    Scenario: A type's own function is called instead of the library's
+      Only this file is looked at. A type's dump in an extension in another file isn't seen, so calling it refutes.
+      A function at the top of the file doesn't count. Swift chooses between it and the library's by the types of the
+      arguments, and one that wraps the library's has the same name.
+
+      Given the Swift file:
+        """swift
+        struct Tree {
+            func dump(_ depth: Int) -> String { String(depth) }
+            func text() -> String { dump(0) }
+        }
+        extension Tree {
+            func title() -> String { dump(1) }
+        }
+        func sleep(_ hours: Int) -> Int { hours * 60 }
+        func night() -> Int { sleep(8) }
+        func readLine(prompt: String) -> String { readLine() ?? prompt }
+        func timed(_ time: (Int?) -> Int) -> Int { time(nil) }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function | verdict | reason                                       |
+        | dump     | pure    |                                              |
+        | text     | pure    |                                              |
+        | title    | pure    |                                              |
+        | sleep    | pure    |                                              |
+        | night    | refuted | references the side-effect marker `sleep`    |
+        | readLine | refuted | references the side-effect marker `readLine` |
+        | timed    | pure    |                                              |
+
+    Scenario: Writing into a local string, which is how a description is built up
+      An inout stream is the caller's choice. Any other stream is taken for one that prints.
+
+      Given the Swift file:
+        """swift
+        func built(_ value: Int) -> String { var text = ""; debugPrint(value, to: &text); return text }
+        func tree(_ value: Int) -> String { var text = ""; dump(value, to: &text); return text }
+        func write<Stream: TextOutputStream>(_ value: Int, to stream: inout Stream) { dump(value, to: &stream) }
+        func complain(_ value: Int) { debugPrint(value, to: &standardError) }
+        func warn(_ value: Int) { var output = StandardError(); dump(value, to: &output) }
+        func printed(_ value: Int) -> String { var text = ""; print(value, to: &text); return text }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function | verdict | reason                                         |
+        | built    | pure    |                                                |
+        | tree     | pure    |                                                |
+        | write    | pure    |                                                |
+        | complain | refuted | references the side-effect marker `debugPrint` |
+        | warn     | refuted | references the side-effect marker `dump`       |
+        | printed  | refuted | references the side-effect marker `print`      |
+
+    Scenario: The main bundle or the process as a default value
+      Given the Swift file:
+        """swift
+        func name(in bundle: Bundle = .main) -> String { bundle.name }
+        func home(_ process: ProcessInfo = .processInfo) -> String { process.home }
+        func nameIn(_ bundle: Bundle) -> String { bundle.name }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function | verdict | reason                                                                             |
+        | name     | refuted | the default value of `bundle` references the nondeterminism marker `Bundle.main`   |
+        | home     | refuted | the default value of `process` references the nondeterminism marker `.processInfo` |
+        | nameIn   | pure    |                                                                                    |
 
   Rule: Other clocks and settings are read with their form, and the reason says what they read
 
@@ -436,32 +610,6 @@ Feature: What counts as a side effect or as nondeterminism
 
     A row that starts to pass fails its test. Then move it to the scenario above that it belongs with.
 
-    # These names are on no list:
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/70
-    @wip
-    Scenario Outline: A name missing from the lists: <name>
-      Given the Swift file:
-        """swift
-        func f() { <code> }
-        """
-      When the purity of every function is inferred
-      Then the verdicts are:
-        | function | verdict |
-        | f        | refuted |
-
-      Examples: Side effects
-        | name       | code               |
-        | debugPrint | debugPrint("x")    |
-        | fputs      | fputs("x", stderr) |
-        | os_log     | os_log("x")        |
-        | readLine   | use(readLine())    |
-
-      Examples: Nondeterminism
-        | name                        | code                                                 |
-        | shuffle                     | var deck = [1, 2, 3]; deck.shuffle(); use(deck)      |
-        | SystemRandomNumberGenerator | var dice = SystemRandomNumberGenerator(); use(&dice) |
-        | ProcessInfo                 | use(ProcessInfo.processInfo.environment)             |
-
     # These names are on the lists, and aren't recognised in this spelling:
     # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/67
     @wip
@@ -500,3 +648,19 @@ Feature: What counts as a side effect or as nondeterminism
         | function | verdict |
         | unique   | pure    |
         | winners  | pure    |
+
+    # A hash is the same all through one run of the program, and different in the next. Should the verdict be refuted,
+    # or something weaker? It is the same question as for the order above. This is what happens today:
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/70
+    @undecided
+    Scenario: A hash value
+      Given the Swift file:
+        """swift
+        func bucket(_ key: String) -> Int { key.hashValue % 16 }
+        func digest(_ key: String) -> Int { var hasher = Hasher(); hasher.combine(key); return hasher.finalize() }
+        """
+      When the purity of every function is inferred
+      Then the verdicts are:
+        | function | verdict |
+        | bucket   | pure    |
+        | digest   | pure    |

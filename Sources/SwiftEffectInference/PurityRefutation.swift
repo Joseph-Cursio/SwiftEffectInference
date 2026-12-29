@@ -55,8 +55,9 @@ public enum PurityRefutation: Sendable, Equatable, CustomStringConvertible {
     /// `.propagatedTry` or `.uncaughtThrow`.
     case declaredThrows
 
-    /// A side-effect marker — I/O, logging, persistence — appeared as a bare
-    /// token. Carries the token as written (`"FileManager"`, `"print"`).
+    /// A side-effect marker — I/O, logging, persistence — appeared. Carries it as
+    /// written, a bare token (`"FileManager"`, `"print"`), or, for a shape the token
+    /// scan matches, in the spelling that names it (`"Thread.sleep"`).
     case sideEffectMarker(String)
 
     /// A nondeterminism marker appeared. Carries it as written, a bare token

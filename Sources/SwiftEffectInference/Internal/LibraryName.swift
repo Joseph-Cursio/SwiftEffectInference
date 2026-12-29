@@ -28,9 +28,13 @@ enum LibraryName {
             (NondeterminismSources.ambientClockTypes.union(["Task"]), concurrency),
             (NondeterminismSources.ambientEnvironmentTypes.union(["Date", "UUID"]), foundation),
             (PurityInferrer.ambientCurrentTypes.union(PurityInferrer.freshConstructions), foundation),
+            (MarkerUses.foundationTypes, foundation),
+            (MarkerUses.standardTypes.union(MarkerUses.standardFunctions), ["Swift"]),
+            (MarkerUses.loggerTypes, ["os", "OSLog", "Logging"]),
             (["CFAbsoluteTimeGetCurrent"], coreFoundation),
             (["DispatchTime", "DispatchWallTime"], dispatch),
             (NondeterminismSources.monotonicClockFunctions.union(NondeterminismSources.randomFunctions), cLibrary),
+            (MarkerUses.cFunctions, cLibrary),
         ]
         return groups.reduce(into: [:]) { table, group in
             for name in group.names { table[name] = group.modules }

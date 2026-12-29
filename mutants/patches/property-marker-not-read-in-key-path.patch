@@ -1,9 +1,8 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-index d28105e..7059668 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -304,7 +304,7 @@ extension PurityInferrer {
-         guard case .identifier = token.tokenKind else { return false }
+@@ -320,7 +320,7 @@
+     static func isMarkerPosition(_ token: TokenSyntax) -> Bool {
          if let reference = token.parent?.as(DeclReferenceExprSyntax.self),
             reference.parent?.is(KeyPathPropertyComponentSyntax.self) == true {
 -            return propertyMarkers.contains(token.unquotedName)

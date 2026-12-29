@@ -1,12 +1,12 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -108,7 +108,7 @@
-     private static let nondeterministicMarkers: Set<String> = Set([
-         "arc4random", "arc4random_uniform", "drand48", "CFAbsoluteTimeGetCurrent",
+@@ -145,7 +145,7 @@
          "random", "randomElement", "shuffled",
+         "SystemRandomNumberGenerator", "sharedRandom", "arc4random_buf", "getentropy", "SecRandomCopyBytes",
+         "CACurrentMediaTime", "clock_gettime_nsec_np",
 -        "Date", "UUID",
 +        "UUID",
-         // Compare against the current instant even when the calendar is handed in.
-         "isDateInToday", "isDateInYesterday", "isDateInTomorrow",
-     ]).union(propertyMarkers)
+         // The user and the environment the process runs in.
+         "getenv", "NSUserName", "NSFullUserName",
+         "NSHomeDirectory", "NSHomeDirectoryForUser", "NSTemporaryDirectory",

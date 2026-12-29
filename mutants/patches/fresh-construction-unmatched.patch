@@ -1,11 +1,11 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -174,7 +174,7 @@
+@@ -186,7 +186,7 @@
      /// or the instant as an argument, and `NSDate(timeIntervalSinceNow:)` is caught by its label, so
      /// these are matched only as a construction without arguments: `NSUUID(uuidString:)`,
      /// `NSDate.self` and `x as NSDate` read nothing.
--    static let freshConstructions: Set<String> = ["DateInterval", "NSDate", "NSUUID"]
+-    static let freshConstructions: Set<String> = ["DateInterval", "NSDate", "NSUUID", "ProcessInfo"]
 +    static let freshConstructions: Set<String> = []
  
      /// Members that ask about now when they are given no instant: a time zone's offset, its

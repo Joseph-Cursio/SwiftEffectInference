@@ -54,10 +54,14 @@ extension PurityInferrer {
     /// through the label rather than the type. Measured on SwiftInferProperties:
     /// 49 functions newly refuted, 43 of them for a collection append.
     /// `FileReadChecker` matches the same reads on the callee instead.
+    ///
+    /// Names that count only in a certain form, such as `sleep(1)`, are in `MarkerUses`.
     private static let sideEffectMarkers: Set<String> = [
-        "print", "NSLog", "FileManager", "URLSession", "UserDefaults",
+        "print", "fputs", "NSLog", "os_log", "FileManager", "URLSession", "UserDefaults",
         "NotificationCenter", "DispatchQueue",
         "FileHandle", "Process", "Pipe",
+        // This process's own environment, and its time.
+        "setenv", "unsetenv", "usleep",
         // File-system reads that never name a type in this list. Each is a
         // distinctive member or label rather than a type, which is what lets them
         // sit here without the over-refutation the `String`/`Data` note forbids.
@@ -134,10 +138,17 @@ extension PurityInferrer {
     /// `gettimeofday()`, `Locale.current` and `TimeZone.current` all reached
     /// **`.pure`** — seven sources this module's own classifier already knew
     /// about, waved through by this module's own purity oracle.
+    ///
+    /// Names that count only in a certain form, such as `deck.shuffle()`, are in `MarkerUses`.
     private static let nondeterministicMarkers: Set<String> = Set([
         "arc4random", "arc4random_uniform", "drand48", "CFAbsoluteTimeGetCurrent",
         "random", "randomElement", "shuffled",
+        "SystemRandomNumberGenerator", "sharedRandom", "arc4random_buf", "getentropy", "SecRandomCopyBytes",
+        "CACurrentMediaTime", "clock_gettime_nsec_np",
         "Date", "UUID",
+        // The user and the environment the process runs in.
+        "getenv", "NSUserName", "NSFullUserName",
+        "NSHomeDirectory", "NSHomeDirectoryForUser", "NSTemporaryDirectory",
         // Compare against the current instant even when the calendar is handed in.
         "isDateInToday", "isDateInYesterday", "isDateInTomorrow",
     ]).union(propertyMarkers)
@@ -169,12 +180,13 @@ extension PurityInferrer {
     static let ambientCurrentTypes: Set<String> = ["Calendar", "NSCalendar", "NSLocale"]
 
     /// Types whose initializer without arguments makes a value the inputs do not determine, beside
-    /// the `Date()` and `UUID()` the token and the classifier know. `DateInterval()` starts now, and
+    /// the `Date()` and `UUID()` the token and the classifier know. `DateInterval()` starts now,
+    /// `ProcessInfo()` reads what `ProcessInfo.processInfo` does, and
     /// `NSDate()` and `NSUUID()` are the Objective-C twins. Their other initializers take the value
     /// or the instant as an argument, and `NSDate(timeIntervalSinceNow:)` is caught by its label, so
     /// these are matched only as a construction without arguments: `NSUUID(uuidString:)`,
     /// `NSDate.self` and `x as NSDate` read nothing.
-    static let freshConstructions: Set<String> = ["DateInterval", "NSDate", "NSUUID"]
+    static let freshConstructions: Set<String> = ["DateInterval", "NSDate", "NSUUID", "ProcessInfo"]
 
     /// Members that ask about now when they are given no instant: a time zone's offset, its
     /// daylight-saving state and its next transition. Each has a form that takes the instant,
@@ -261,6 +273,9 @@ extension PurityInferrer {
     /// position predicates recognise around a single token. The tree-wide passes stay in
     /// `refutingMarker(in:)`, which asks this first for every token, in source order.
     private static func tokenMarker(_ token: TokenSyntax, within root: Syntax) -> PurityRefutation? {
+        // Every marker is an identifier, and most tokens are not. The text of a string literal is not
+        // code: `"Date"` and `@AppStorage("shuffled")` name nothing.
+        guard case .identifier = token.tokenKind else { return nil }
         let name = token.unquotedName
         if Self.sideEffectMarkers.contains(name), Self.isMarkerPosition(token) {
             return .sideEffectMarker(name)
@@ -289,14 +304,13 @@ extension PurityInferrer {
         if Self.isAmbientFormatting(token) {
             return .nondeterministicMarker(name)
         }
-        return nil
+        return MarkerUses.refutation(at: token)
     }
 
-    /// Whether `token` is where a marker can be: an identifier, and not a key path's component
-    /// unless the marker is a property.
+    /// Whether the identifier `token` is where a marker can be: not a key path's component, unless the
+    /// marker is a property.
     ///
-    /// The text of a string literal is not code: `"Date"` and `@AppStorage("shuffled")` name
-    /// nothing. A key path's component names a property, read when the key path is applied —
+    /// A key path's component names a property, read when the key path is applied —
     /// `rows.map(\.random)` reads each row's own `random` — and most markers are not properties:
     /// they name a type, a free function, a method or an argument label, none of which a key path
     /// can name. The `propertyMarkers` are the exception, and are matched there too:
@@ -304,7 +318,6 @@ extension PurityInferrer {
     /// `\Date.timeIntervalSince1970` mentions `Date`. A member name is still matched,
     /// `rows.map { $0.random }` included, because a member can be a static method: `Int.random`.
     static func isMarkerPosition(_ token: TokenSyntax) -> Bool {
-        guard case .identifier = token.tokenKind else { return false }
         if let reference = token.parent?.as(DeclReferenceExprSyntax.self),
            reference.parent?.is(KeyPathPropertyComponentSyntax.self) == true {
             return propertyMarkers.contains(token.unquotedName)
@@ -331,13 +344,20 @@ extension PurityInferrer {
     /// `DateInterval()`, `DateInterval.init()` or `Foundation.DateInterval()`.
     static func isFreshConstruction(_ token: TokenSyntax) -> Bool {
         guard freshConstructions.contains(token.unquotedName),
-              let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+              let reference = token.parent?.as(DeclReferenceExprSyntax.self),
+              let call = construction(namedBy: reference) else { return false }
+        return call.arguments.isEmpty && call.trailingClosure == nil
+    }
+
+    /// The call that makes a value of the library type `reference` names, as `Logger(label: "x")`,
+    /// `Logger.init()` or `os.Logger()`.
+    static func construction(namedBy reference: DeclReferenceExprSyntax) -> FunctionCallExprSyntax? {
         // Up through the module, `.self` and `.init`, to the call whose callee they spell.
         var callee = Syntax(reference)
         while let member = callee.parent?.as(MemberAccessExprSyntax.self) { callee = Syntax(member) }
         guard let call = callee.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == callee.id,
-              LibraryName.called(by: call.calledExpression) == token.unquotedName else { return false }
-        return call.arguments.isEmpty && call.trailingClosure == nil
+              LibraryName.called(by: call.calledExpression) == reference.baseName.unquotedName else { return nil }
+        return call
     }
 
     /// Whether `token` is the `now` of `NSDate.now`, which the classifier does not know.

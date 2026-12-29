@@ -1,8 +1,7 @@
 diff --git a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-index d28105e..f1078c2 100644
 --- a/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
 +++ b/Sources/SwiftEffectInference/PurityInferrer+Markers.swift
-@@ -283,7 +283,7 @@ extension PurityInferrer {
+@@ -301,7 +301,7 @@
          if Self.readsNowByDefault(token) {
              return .nondeterministicMarker(name)
          }
@@ -10,4 +9,4 @@ index d28105e..f1078c2 100644
 +        if false, Self.isAmbientFormatting(token) {
              return .nondeterministicMarker(name)
          }
-         return nil
+         return MarkerUses.refutation(at: token)
