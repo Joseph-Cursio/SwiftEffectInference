@@ -382,7 +382,7 @@ public enum CallSiteEffectInferrer {
 
         // Camel-case-gated prefix match for non-idempotent verbs.
         // `sendEmail`, `createUser`, `publishEvent`, etc. Ruled out:
-        //   - `sending`, `sender`, `publisher`, `appending` (lowercase next)
+        //   - `sending`, `sender`, `publisher` (lowercase next), `startLocation` (a noun)
         //   - `Array.sendAnything` and friends (stdlib-collection receiver)
         // See `matchesNonIdempotentPrefix` for the exact rules.
         if receiver != .implicitType, let prefix = matchesNonIdempotentPrefix(calleeName) {

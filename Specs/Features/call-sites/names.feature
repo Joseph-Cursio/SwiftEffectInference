@@ -98,6 +98,67 @@ Feature: Guessing a call's effect from its name
         | resend           | none          |                                                            |
         | Create           | none          |                                                            |
 
+    Scenario: A start that is a place or a time is not something being started
+      The name has to end there, or go on with "of" or "for". Any other word that follows is what is started.
+      None of the verbs goes on with "of", so a name that does, such as startOfBody, never counts.
+
+      Given the Swift file:
+        """swift
+        node.startLocation(converter)
+        calendar.startOfDay(date)
+        tree.startIndex(key)
+        startTime(process)
+        startDateForRule(rule)
+        startOfBody(page)
+        manager.startLocationUpdates()
+        startTimer(clock)
+        encoder.startValue()
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call                         | effect        | reason                                                          |
+        | node.startLocation           | none          |                                                                 |
+        | calendar.startOfDay          | none          |                                                                 |
+        | tree.startIndex              | none          |                                                                 |
+        | startTime                    | none          |                                                                 |
+        | startDateForRule             | none          |                                                                 |
+        | startOfBody                  | none          |                                                                 |
+        | manager.startLocationUpdates | nonIdempotent | from the callee-name prefix `start` (in `startLocationUpdates`) |
+        | startTimer                   | nonIdempotent | from the callee-name prefix `start` (in `startTimer`)           |
+        | encoder.startValue           | nonIdempotent | from the callee-name prefix `start` (in `startValue`)           |
+
+    Scenario: "post" can also mean "after"
+      What a postProcess does to its argument, if anything, isn't known. It doesn't post it, though.
+
+      Given the Swift file:
+        """swift
+        postProcess(tokens)
+        postProcessTokens(tokens)
+        block.postDominates(other)
+        client.postStatus(status)
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call                | effect        | reason                                               |
+        | postProcess         | none          |                                                      |
+        | postProcessTokens   | none          |                                                      |
+        | block.postDominates | none          |                                                      |
+        | client.postStatus   | nonIdempotent | from the callee-name prefix `post` (in `postStatus`) |
+
+    Scenario: SwiftUI's submitLabel and submitScope submit nothing
+      Given the Swift file:
+        """swift
+        field.submitLabel(next)
+        form.submitScope()
+        form.submitAnswers()
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call               | effect        | reason                                                    |
+        | field.submitLabel  | none          |                                                           |
+        | form.submitScope   | none          |                                                           |
+        | form.submitAnswers | nonIdempotent | from the callee-name prefix `submit` (in `submitAnswers`) |
+
     Scenario: Verbs that can be meant either way are left alone
       A PUT request can be repeated safely, and a cache can save twice. frameworks.feature says when save and delete
       count.

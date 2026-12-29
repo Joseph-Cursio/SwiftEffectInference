@@ -130,6 +130,7 @@ extension CallSiteEffectInferrer {
     ///   lowercase (e.g. `sending`, `sender`, `publisher`, `appending`,
     ///   `creator`) — typically participle or noun forms, not mutation verbs
     /// - `name` doesn't start with any whitelist entry
+    /// - the entry isn't a verb in `name`, as in `startLocation`: see `isVerb(_:in:)`
     ///
     /// The camel-case gate is the key precision mechanism. Swift methods
     /// almost always camelCase, so `prefix + Uppercase` signals a composed
@@ -140,8 +141,45 @@ extension CallSiteEffectInferrer {
         for prefix in nonIdempotentNames {
             guard name.hasPrefix(prefix), name.count > prefix.count else { continue }
             let nextIndex = name.index(name.startIndex, offsetBy: prefix.count)
-            if name[nextIndex].isUppercase { return prefix }
+            if name[nextIndex].isUppercase { return isVerb(prefix, in: name) ? prefix : nil }
         }
         return nil
     }
+
+    /// Whether `prefix`, which `name` begins with, is the verb that the guess takes it for. It isn't in:
+    /// - `startOfDay`, or any name that goes on with "of", since none of the verbs does;
+    /// - `startLocation`, where the start is a place or a time. The noun has to end the name, or go on
+    ///   with "of" or "for", as in `startIndexOfLastWord`. In `startLocationUpdates`, the updates are
+    ///   what is started;
+    /// - `postProcess` and `postDominates`, where "post" means "after". They may well change something,
+    ///   but the name doesn't say so. `postOrderBlocks` is missed, since an order can be posted;
+    /// - `submitLabel` and `submitScope`, which are SwiftUI's view modifiers.
+    ///
+    /// There is no general rule for nouns, because the same shape is often an action: an encoder's
+    /// `startValue()` writes something.
+    private static func isVerb(_ prefix: String, in name: String) -> Bool {
+        let rest = Array(words(in: name).dropFirst())
+        guard let next = rest.first, next != "of" else { return false }
+        switch prefix {
+        case "start":
+            let isWholeNoun = rest.count == 1 || rest[1] == "of" || rest[1] == "for"
+            return !(placesAndTimes.contains(next) && isWholeNoun)
+
+        case "post":
+            return !["process", "processing", "dominates"].contains(next)
+
+        case "submit":
+            return rest != ["label"] && rest != ["scope"]
+
+        default:
+            return true
+        }
+    }
+
+    /// What `start` can be the start of, in one word.
+    private static let placesAndTimes: Set<String> = [
+        "location", "position", "index", "offset", "line", "column", "slot",
+        "point", "pointer", "address", "coordinate", "angle", "radius",
+        "time", "timestamp", "date",
+    ]
 }
