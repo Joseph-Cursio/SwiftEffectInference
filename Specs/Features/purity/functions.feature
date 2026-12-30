@@ -108,7 +108,8 @@ Feature: Purity of a function
 
     # The reason says the error propagates, but here none can: try? and the catch-all swallow it. The docs define the
     # refuter as any try in a throwing function, so this is what they say; whether a swallowed error should leave the
-    # function pure but partial is an open question.
+    # function pure but partial is an open question. https://github.com/Joseph-Cursio/SwiftEffectInference/issues/140
+    @undecided
     Scenario: A try whose error is swallowed still refutes a throwing function
       Given the Swift file:
         """swift
@@ -427,6 +428,9 @@ Feature: Purity of a function
         | callsLog     | pure    |                                           |
         | log          | refuted | references the side-effect marker `print` |
 
+    # Should a change be refuted, or reported in another way? The README says that it isn't looked at.
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/125
+    @undecided
     Scenario: Changing or reading state isn't refuted
       A function that does this isn't a function of its inputs alone. Ruling that out is left to the consumer.
 

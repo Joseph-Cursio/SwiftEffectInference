@@ -51,10 +51,11 @@ final class EffectWorld {
     private(set) var file: SourceFileSyntax?
     /// The files `And another Swift file:` added, parsed.
     private(set) var otherFiles: [SourceFileSyntax] = []
-    /// What `When construction facts are built from the file` built, or nil when it hasn't run.
+    /// What a When step about construction facts built, from the first file or from every file. It is nil when none has
+    /// run.
     private(set) var constructionFacts: ConstructionFacts?
     /// What the `When` step found, one answer for each function, closure or property, in the order of the
-    /// file.
+    /// files.
     private(set) var purity: (subject: Subject, answers: [PurityAnswer])?
 
     /// The attributes `Given the attributes that declare an effect are:` lists, or the library's own.
@@ -83,13 +84,20 @@ final class EffectWorld {
     /// answer for each, in the order of the file.
     var clockReads: (subject: ClockSubject, answers: [ClockAnswer])?
 
+    /// What `When sources of nondeterminism are looked for in every function` found, one answer for each, in the order
+    /// of the file.
+    var sources: [SourceAnswer]?
+    /// What `When every closure is checked for running on its own` found, one answer for each, in the order of the
+    /// file.
+    var ownClosures: [OwnClosure]?
+
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the library
     /// would judge the repaired code, not the code the scenario shows.
     func write(_ text: String) throws {
         file = try Self.parse(text)
     }
 
-    /// `And another Swift file:`, which only the steps about bodies and the symbol table read.
+    /// `And another Swift file:`, which only the steps about bodies, the symbol table and every file read.
     func writeAnother(_ text: String) throws {
         _ = try requireFile()
         otherFiles.append(try Self.parse(text))
@@ -100,11 +108,25 @@ final class EffectWorld {
         constructionFacts = ConstructionFacts.build(from: [try requireFile()])
     }
 
+    /// `When construction facts are built from every file`: the files are all of a package's sources.
+    func buildConstructionFactsFromEveryFile() throws {
+        constructionFacts = ConstructionFacts.build(from: try requireFiles())
+    }
+
     /// `When the purity of every function is inferred`: a `PurityInferrer` asks about each function the file
     /// declares, nested ones and protocol requirements included. It has the construction facts, if they were built.
     func inferPurity() throws {
+        inferPurity(in: [try requireFile()])
+    }
+
+    /// `When the purity of every function in every file is inferred`: one `PurityInferrer` for all of them.
+    func inferPurityInEveryFile() throws {
+        inferPurity(in: try requireFiles())
+    }
+
+    private func inferPurity(in files: [SourceFileSyntax]) {
         let inferrer = PurityInferrer(constructionFacts: constructionFacts ?? .empty)
-        let answers = try Self.functions(in: requireFile()).map { function in
+        let answers = files.flatMap(Self.functions(in:)).map { function in
             PurityAnswer(
                 name: function.name.text,
                 verdict: inferrer.verdict(for: function),
@@ -202,7 +224,7 @@ final class EffectWorld {
 
     func requireConstructionFacts() throws -> ConstructionFacts {
         guard let constructionFacts else {
-            throw StepFailure("No construction facts yet: \"construction facts are built from the file\" comes first.")
+            throw StepFailure("No construction facts yet: a When step that builds them comes first.")
         }
         return constructionFacts
     }
@@ -238,7 +260,7 @@ final class EffectWorld {
     }
 
     /// Every function `file` declares, in the order of the file.
-    private static func functions(in file: SourceFileSyntax) -> [FunctionDeclSyntax] {
+    static func functions(in file: SourceFileSyntax) -> [FunctionDeclSyntax] {
         let finder = SyntaxFinder.Functions(viewMode: .sourceAccurate)
         finder.walk(file)
         return finder.functions

@@ -387,6 +387,51 @@ Feature: Purity of a function that constructs a type
         | move     | refuted | constructs `Point`, and the default value of its stored property `id` references the nondeterminism marker `UUID`   |
         | paint    | pure    |                                                                                                                     |
 
+    Scenario: A class that inherits from nothing, or has its own init, doesn't count for a .init with other labels
+      A convenience init isn't enough, as the next scenario's comment says. Nor does a struct count, whatever it conforms
+      to. Each of these three would refute a function that makes one.
+
+      Given the Swift file:
+        """swift
+        final class Player: NSObject { let started = Date(); init(song: String) { super.init() } }
+        final class Recorder { let started = Date() }
+        struct Recording: Sendable { let started = Date() }
+        func trashButton() -> Button { Button(icon: .init(systemName: "trash")) }
+        """
+      When construction facts are built from the file
+      And the purity of every function is inferred
+      Then the verdicts are:
+        | function    | verdict |
+        | trashButton | pure    |
+
+    # Today both functions are refuted, and the reason says that they construct AppDelegate, which they never mention.
+    # A class or actor that has a protocol, or a superclass from outside the package, and no initializer of its own
+    # besides convenience ones, is thought to take any labels. That matters when a default value in it refutes, such as
+    # Date(). Of eight open-source projects, two had an AppDelegate like that. In one of them, the game isowords, it
+    # refuted 42 functions, and the reason sends whoever reads it to the wrong file.
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/116
+    @wip
+    Scenario Outline: A .init with labels AppDelegate doesn't declare doesn't make one, though it has <what it inherits>
+      Given the Swift file:
+        """swift
+        <class>
+        struct Point { let x: Int; let y: Int }
+        func trashButton() -> Button { Button(icon: .init(systemName: "trash")) }
+        func isAtOrigin(_ point: Point) -> Bool { point == .init(x: 0, y: 0) }
+        """
+      When construction facts are built from the file
+      And the purity of every function is inferred
+      Then the verdicts are:
+        | function    | verdict |
+        | trashButton | pure    |
+        | isAtOrigin  | pure    |
+
+      Examples:
+        | what it inherits            | class                                                                                |
+        | a superclass                | final class AppDelegate: NSObject { let started = Date() }                           |
+        | only a protocol             | final class AppDelegate: Sendable { let started = Date() }                           |
+        | a protocol, in an extension | final class AppDelegate { let started = Date() }; extension AppDelegate: Sendable {} |
+
   Rule: The facts also tell the package's own names, so a Date that only names a type is let through in more places
 
     Without them, a Date counts anywhere inside a type, and beside any name the function doesn't declare itself, as

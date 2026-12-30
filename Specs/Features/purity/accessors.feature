@@ -245,6 +245,9 @@ Feature: Purity of a computed property
         | now      | refuted | references the nondeterminism marker `Date` |
         | isLate   | pure    |                                             |
 
+    # Should a change be refuted, or reported in another way? The README says that it isn't looked at.
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/125
+    @undecided
     Scenario: Changing or reading state isn't refuted, as in a function
       Given the Swift file:
         """swift
