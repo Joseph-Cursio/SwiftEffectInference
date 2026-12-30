@@ -647,7 +647,7 @@ Feature: What counts as a side effect or as nondeterminism
 
     # A hash is the same all through one run of the program, and different in the next. Should the verdict be refuted,
     # or something weaker? It is the same question as for the order above. This is what happens today:
-    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/70
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/69
     @undecided
     Scenario: A hash value
       Given the Swift file:
