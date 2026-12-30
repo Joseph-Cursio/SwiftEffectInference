@@ -113,19 +113,17 @@ Feature: What counts as a side effect or as nondeterminism
         | none     | refuted | references the side-effect marker `FileHandle`  |
 
     Scenario: A name that a pure function has a use for isn't on the list
-      NSPasteboard, for one, has a nested type for kinds of data, which a pure function can work with. So its side
-      effects aren't seen either.
+      NSPasteboard, for one, has a nested type for kinds of data, which a pure function can work with. That its side effects aren't
+      seen either is a known gap, in library-effects.feature.
 
       Given the Swift file:
         """swift
         func isText(_ type: NSPasteboard.PasteboardType) -> Bool { type == NSPasteboard.PasteboardType.string }
-        func copy(_ text: String) { NSPasteboard.general.setString(text, forType: .string) }
         """
       When the purity of every function is inferred
       Then the verdicts are:
         | function | verdict |
         | isText   | pure    |
-        | copy     | pure    |
 
   Rule: Some names are nondeterminism wherever they are written in a body
 
@@ -181,18 +179,16 @@ Feature: What counts as a side effect or as nondeterminism
         | getenv | use(getenv("HOME")) |
 
     Scenario: The arguments aren't read, so a call that always gives the same answer refutes too
+      For Date and UUID, see over-cautious.feature.
+
       Given the Swift file:
         """swift
-        func epoch() -> Date { Date(timeIntervalSince1970: 0) }
-        func parse(_ text: String) -> UUID? { UUID(uuidString: text) }
         func roll(_ generator: inout Seeded) -> Int { Int.random(in: 1...6, using: &generator) }
         func deal(_ cards: [Int], _ generator: inout Seeded) -> [Int] { cards.shuffled(using: &generator) }
         """
       When the purity of every function is inferred
       Then the verdicts are:
         | function | verdict | reason                                          |
-        | epoch    | refuted | references the nondeterminism marker `Date`     |
-        | parse    | refuted | references the nondeterminism marker `UUID`     |
         | roll     | refuted | references the nondeterminism marker `random`   |
         | deal     | refuted | references the nondeterminism marker `shuffled` |
 

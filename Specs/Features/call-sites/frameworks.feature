@@ -48,6 +48,32 @@ Feature: Calls of well-known frameworks
         | @testable import FluentKit   |
         | import class FluentKit.Model |
 
+    # Each of these modules hands on everything in FluentKit too, so a file needs no other import to save and delete.
+    # Today nothing is guessed about these calls, and a tool stays silent about a handler that saves an order twice:
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/118
+    @wip
+    Scenario Outline: <module> counts as an import of FluentKit too
+      Given the Swift file:
+        """swift
+        import <module>
+        order.save(on: db)
+        order.delete(on: db)
+        Order.query(on: db)
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call         | effect        | reason                                        |
+        | order.save   | nonIdempotent | from the FluentKit ORM verb `save`            |
+        | order.delete | nonIdempotent | from the FluentKit ORM verb `delete`          |
+        | Order.query  | idempotent    | from the FluentKit query-builder read `query` |
+
+      Examples:
+        | module               |
+        | FluentPostgresDriver |
+        | FluentMySQLDriver    |
+        | FluentSQLiteDriver   |
+        | FluentSQL            |
+
     Scenario: Swift's own Task.sleep needs none
       Waiting twice takes longer, and changes nothing.
 
@@ -123,6 +149,27 @@ Feature: Calls of well-known frameworks
         | users.first  | idempotent    | from the FluentKit query-builder read `first`  |
         | users.all    | idempotent    | from the FluentKit query-builder read `all`    |
 
+    # Vapor controllers usually set up their routes on a group. Should post be recognised there as it is on app, or not be
+    # guessed about at all?
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/120
+    @undecided
+    Scenario: Vapor's route for a POST request is only known on app
+      Given the Swift file:
+        """swift
+        import Vapor
+        app.post("orders", use: create)
+        routes.get("orders", use: index)
+        routes.post("orders", use: create)
+        orders.post(use: create)
+        """
+      When the effect of every call is inferred
+      Then the calls are:
+        | call        | effect        | reason                               |
+        | app.post    | idempotent    | from the Vapor primitive `app.post`  |
+        | routes.get  | none          |                                      |
+        | routes.post | nonIdempotent | from the callee name `post`          |
+        | orders.post | nonIdempotent | from the callee name `post`          |
+
     Scenario: Metrics, whose measurements are observational
       Like a logger, a metric is known by its name.
 
@@ -153,7 +200,7 @@ Feature: Calls of well-known frameworks
         | stats.record                   | none          |                                                                 |
 
     Scenario: Hummingbird, which reads requests and sets up routes
-      A route is set up once, when the server starts. What its closure does is judged on its own.
+      A route is set up once, when the server starts. This is about the call that does so, not about its closure.
 
       Given the Swift file:
         """swift

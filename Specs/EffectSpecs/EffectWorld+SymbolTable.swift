@@ -36,18 +36,26 @@ extension EffectWorld {
     /// - Parameters:
     ///   - following: Whether it goes through the files more than once.
     ///   - maxHops: How many more times it goes through them at most, or nil for the library's own limit.
-    func inferBodies(following: Bool, maxHops: Int? = nil) throws {
+    ///   - budget: How much time it has, or nil for the library's own limit.
+    ///   - guessing: Whether `CallSiteEffectInferrer` is asked at all.
+    func inferBodies(
+        following: Bool, maxHops: Int? = nil, budget: Duration? = nil, guessing: Bool = true
+    ) throws {
         let sources = try requireFiles()
         var inferred = Self.table(of: sources)
         let frameworks = enabledFrameworks
         let guess = { (call: FunctionCallExprSyntax, source: SourceFileSyntax) in
-            CallSiteEffectInferrer.infer(
+            guessing ? CallSiteEffectInferrer.infer(
                 call: call, imports: ImportCollector.imports(in: source), enabledFrameworks: frameworks
-            )
+            ) : nil
         }
         if let maxHops {
             inferred.applyBodyInference(
                 to: sources, multiHop: following, maxHops: maxHops, heuristicEffectForCall: guess
+            )
+        } else if let budget {
+            inferred.applyBodyInference(
+                to: sources, multiHop: following, wallClockBudget: budget, heuristicEffectForCall: guess
             )
         } else {
             inferred.applyBodyInference(to: sources, multiHop: following, heuristicEffectForCall: guess)
@@ -107,7 +115,7 @@ extension EffectWorld {
     }
 
     /// The first file and those added to it.
-    private func requireFiles() throws -> [SourceFileSyntax] {
+    func requireFiles() throws -> [SourceFileSyntax] {
         [try requireFile()] + otherFiles
     }
 

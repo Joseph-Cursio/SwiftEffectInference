@@ -43,7 +43,7 @@ Feature: Which calls count towards a function's effect
 
     Scenario: What runs without a call in the body doesn't count
       Calling plan() again runs its default value again, and reading cart.total runs a getter, but the bodies show no
-      call of charge. Passing charge on to forEach isn't one either.
+      call of charge.
 
       Given the Swift file:
         """swift
@@ -57,7 +57,6 @@ Feature: Which calls count towards a function's effect
         func plan(amount: Int = charge()) {}
         func read() { show(cart.total) }
         func make() { Cart() }
-        func pass() { items.forEach(charge) }
         """
       When effects are followed from function to function
       Then the bodies give:
@@ -66,7 +65,31 @@ Feature: Which calls count towards a function's effect
         | plan     | none   |
         | read     | none   |
         | make     | none   |
-        | pass     | none   |
+
+    # The two ways of writing it do the same, but only the closure is seen. So billAndNote seems only to take a note.
+    # Should a function that is passed on by its name count like a call of it?
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/128
+    @undecided
+    Scenario: A function passed on by its name isn't followed, though the same call in a closure is
+      Given the Swift file:
+        """swift
+        /// @lint.effect non_idempotent
+        func charge(_ order: Order) {}
+        /// @lint.effect observational
+        func note() {}
+
+        func billEach() { orders.forEach { order in charge(order) } }
+        func billAll() { orders.forEach(charge) }
+        func billAndNote() { note(); orders.forEach(charge) }
+        """
+      When the effect of every function is inferred from its body
+      Then the bodies give:
+        | function    | effect        |
+        | charge      | none          |
+        | note        | none          |
+        | billEach    | nonIdempotent |
+        | billAll     | none          |
+        | billAndNote | observational |
 
   Rule: A closure in the body is part of it, unless it starts a task
 

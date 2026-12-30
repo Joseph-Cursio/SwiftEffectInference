@@ -74,6 +74,8 @@ enum EffectSteps {
         try defineCallSiteSteps(in: &registry)
         try defineBodySteps(in: &registry)
         try defineSymbolTableSteps(in: &registry)
+        try definePackageSteps(in: &registry)
+        try defineSourceSteps(in: &registry)
         return registry
     }
 

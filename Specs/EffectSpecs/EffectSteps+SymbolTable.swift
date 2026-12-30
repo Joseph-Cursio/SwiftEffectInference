@@ -66,7 +66,7 @@ extension EffectSteps {
     }
 
     /// The columns in `table`'s header, of which `first` has to be the first.
-    private static func columns<Column: RawRepresentable & CaseIterable & Equatable>(
+    static func columns<Column: RawRepresentable & CaseIterable & Equatable>(
         of table: DataTable, first: Column
     ) throws -> [Column] where Column.RawValue == String {
         let columns = try (table.header ?? []).map { name in

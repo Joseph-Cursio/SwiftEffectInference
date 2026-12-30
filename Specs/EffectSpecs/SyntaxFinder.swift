@@ -1,3 +1,4 @@
+import SwiftEffectInference
 import SwiftSyntax
 
 /// The visitors that find what a scenario asks about, each in the order of the file.
@@ -45,6 +46,21 @@ enum SyntaxFinder {
         override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
             declarations.append(DeclSyntax(node))
             return .visitChildren
+        }
+    }
+
+    /// Finds the first source of nondeterminism: a call, or a member that isn't called, such as `Date.now`.
+    final class Sources: SyntaxVisitor {
+        private(set) var first: NondeterminismSource?
+
+        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            first = first ?? NondeterminismSources.source(of: node)
+            return first == nil ? .visitChildren : .skipChildren
+        }
+
+        override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+            first = first ?? NondeterminismSources.source(of: node)
+            return first == nil ? .visitChildren : .skipChildren
         }
     }
 

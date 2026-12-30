@@ -306,6 +306,9 @@ Feature: What a function's calls add up to
         | finish   | nonIdempotent |
         | finish   | nonIdempotent |
 
+    # Cash.pay charges a card, so finish isn't safe to run twice. Should its body count too? See shared-names.feature.
+    # https://github.com/Joseph-Cursio/SwiftEffectInference/issues/132
+    @undecided
     Scenario: If only one is declared, what it declares goes for all
       Given the Swift file:
         """swift
